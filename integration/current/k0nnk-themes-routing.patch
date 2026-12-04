@@ -1677,10 +1677,10 @@ index 686022e..fc0583e 100644
  WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = (radio_ysf_wx_view_t){0}; }
  #endif
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index d85da9f..cf341d3 100644
+index d85da9f..f4d05a6 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -884,6 +884,12 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+@@ -884,6 +884,16 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
  check-classic-ui: uiFlowTestClassic
  	./uiFlowTestClassic --classic
  
@@ -1689,6 +1689,10 @@ index d85da9f..cf341d3 100644
 +TESTS += uiThemeTest
 +uiThemeTest: uiThemeTest.c $(UIDEPS)
 +	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiThemeTest.c $(UIAPP) -lz -lm
++run: run-themes
++run-themes: uiThemeTest
++	./uiThemeTest
++.PHONY: run-themes
 +
  uiFlowTest: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm

@@ -111,7 +111,10 @@ def check_frames(mode, capture, output):
         # These ring-buffer receivers can forward a stale final dibit: the
         # readout is scheduled one sample before that position is overwritten.
         window = symbols if kind in ("dstar-voice", "p25-header") else symbols[:-1]
-        start = capture.find(window, cursor)
+        # MMDVM's D-STAR receiver reports the first bit after the RF header as 1 whatever was sent (flipping it in
+        # the capture changes nothing), so the first voice frame is matched from its second bit
+        lead = 1 if kind == "dstar-voice" and counts[kind] == 1 else 0
+        start = capture.find(window[lead:], cursor + lead) - lead
         if start < 0 or start + len(symbols) > len(capture):
             raise SystemExit(f"{mode}: MMDVM {kind} {counts[kind]} differs from the TX capture")
         cursor = start + len(symbols)

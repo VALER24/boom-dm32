@@ -274,10 +274,10 @@ index 3d7357c..ec6da13 100644
  			gfx_text(f, x, y, v->dstar.source, ui_col.fg);
  		return;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index cf341d3..895e7d4 100644
+index f4d05a6..1b1707e 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -433,6 +433,50 @@ RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c
+@@ -433,6 +433,54 @@ RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c
  radioCoreTestDstar: $(RCDSTAR) $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h)
  	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
  		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCDSTAR) -lm
@@ -325,6 +325,10 @@ index cf341d3..895e7d4 100644
 +	$(CC) $(CFLAGS) $(CORE_HAL) -I. -I$(XOMBE_DIR)/include -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 \
 +		-DCONFIG_APRS=0 -DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DCONFIG_DSTAR_XOMBE=1 \
 +		-DHAL_VOCODER_LEND_BYTES=0x8000 -o $@ $(RCDSTAR) out/xombe/libxombe.a -lm
++run: run-dstar-xombe
++run-dstar-xombe: radioCoreTestDstarXombe
++	./radioCoreTestDstarXombe
++.PHONY: run-dstar-xombe
  endif
  
  # The same with P25 trunking (CONFIG_P25_TRUNK): a trunked site on the fake air, the follower in the radio core
