@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: ISC
 // Copyright (c) 2026 lyra XE1POC
-// First-generation AMBE fixed-point reconstruction from mbelib's ISC description and tables.
+// Copyright (c) 2026 Collin Holdsworth K0NNK (DVSI calibration, receive concealment)
+// First-generation AMBE fixed-point reconstruction from mbelib's ISC description and tables, corrected to match DVSI's
+// AMBE-3000 D-STAR decoder where mbelib differs from it. The corrections are the published measurements of
+// arancormonk/mbelib-neo (pull requests 105, 145 and 173, against DVSI's D-STAR test vectors and a DVstick 30),
+// reimplemented here: the pitch law and harmonic count (ambe2400_tables.h), the prediction coefficient 0.80, the
+// voicing bands' 250 Hz overlap, and pitch codes 125 to 127 played as lost frames. The level scale is DVSI's too:
+// a model amplitude is a PCM amplitude, with no x7 (mbelib's output gain, about 17 dB over DVSI's decoder).
 #include "ambe2400.h"
 
 #include <limits.h>
@@ -11,10 +17,17 @@
 #include "mbe/mbe_dsp.h"
 #include "ambe2400_tables.h"
 
-#define VOICE_GAIN 5751 // log2 7 in Q11, model amplitudes to PCM
-#define PREDICT 21299   // 0.65 in Q15
+// Model amplitude to PCM, log2 Q11. DVSI's decoder plays the model amplitude as it is; mbelib's x7 (log2 7 = 5751)
+// made everything we received from an ICOM about 14 dB hot and everything we sent about 14 dB quiet. With 0 a D-STAR
+// call plays at the level a DMR call does through the radio's DVSI codec, and the microphone needs no preamp
+#define VOICE_GAIN 0
+// Transmit: the estimator's PCM amplitudes go out 3 dB under DVSI's scale. Typical speech from this microphone path
+// (-24 to -30 dBFS) then sits in the middle of the 64 gain codes, where the old x7 scale put it near the bottom
+// (a third of quiet frames at the lowest code); loud syllables keep 3 dB before the top code
+#define TX_HEADROOM 1021	// 3 dB, log2 Q11
+#define PREDICT 26214   // 0.80 in Q15: the prediction from the last frame that matches DVSI's decodes (mbelib: 0.65)
 #define Q11 2048
-#define RX_HEADROOM (Q11 / 2)
+#define RX_HEADROOM 0
 
 static const uint8_t positions[9][9] = {
 	{0,1,2,3,4,5,48},
@@ -71,10 +84,18 @@ static int32_t reconstruct(const int32_t *c, unsigned count, unsigned at, unsign
 	return sum;
 }
 
-static unsigned band(uint32_t pitch, unsigned l)
+// Harmonic l + 1 voiced under the voicing code: b1's bits 3..0 are the 1 kHz bands from 0 Hz up, and a voiced band
+// also covers the 250 Hz just below it (DVSI's decoder, measured: a harmonic is voiced when its band's bit or the bit
+// of the band 250 Hz above it is set). voicing[][] holds the bits per 500 Hz column (mbelib's AmbePlusVuv)
+static unsigned khz_band(uint32_t hz)
 {
-	unsigned i = ((pitch >> 12) * (l + 1u)) >> 16;
-	return i < 8 ? i : 7;
+	return hz < 3000u ? hz / 1000u : 3u;
+}
+
+static bool voiced(unsigned b1, uint32_t pitch, unsigned l)
+{
+	uint32_t hz = (uint32_t)(((uint64_t)pitch * 8000u * (l + 1u)) >> 32);
+	return voicing[b1][2u * khz_band(hz)] || voicing[b1][2u * khz_band(hz + 250u)];
 }
 
 // Resample the last frame's log magnitudes and remove their mean.
@@ -146,7 +167,7 @@ static void dequantize(dstar_ambe_history_t *h, const uint16_t *b, mbe_params_t 
 	for (unsigned i = 0; i < n; i++) {
 		int32_t model = shape[i] + offset;
 		h->logm[i] = fxp_sat16(model);
-		p->v[i] = voicing[b[1]][band(p->w0, i)];
+		p->v[i] = voiced(b[1], p->w0, i);
 		p->a[i] = fxp_sat16(model + VOICE_GAIN + (p->v[i] ? 0 : noise_gain[bi]));
 	}
 }
@@ -157,7 +178,8 @@ int dstar_ambe_unpack(dstar_ambe_history_t *h, const uint8_t bits[DSTAR_AMBE_BIT
 	int32_t shape[MBE_MAXL];
 	fields(bits, b);
 	if (b[0] >= 120) {
-		if (b[0] == 125)
+		// DVSI's decoder plays 125 to 127 as lost frames (mbelib took 126 and 127 for tones)
+		if (b[0] >= 125)
 			return DSTAR_VOICE_BAD;
 		memset(p, 0, sizeof(*p));
 		memset(h, 0, sizeof(*h));
@@ -172,8 +194,20 @@ static mbe_mem_t synth_mem(dstar_ambe_t *c)
 	return (mbe_mem_t){ &c->synth, &c->previous, &c->current, c->scratch };
 }
 
+#define ER_STEP		17848		// a corrected bit: 0.05 / 47 protected bits, Q24 (the rate keeps 0.95 of itself)
+#define ER_CLEAN	83886		// 0.005: at or under this, with a clean frame, nothing is smoothed
+#define ER_SOME		209715		// 0.0125
+#define ER_MUTE		1258291		// 0.075 of the protected bits wrong: mute (random bits read about 0.105)
+#define AMP_SHRINK	900		// the amplitude limit's fall per corrected bit
+#define ENERGY_MIN	10000u
+#define ENERGY_INIT	75000u
+#define AMP_MAX_CLEAN	20480
+
 void dstar_ambe_reset(dstar_ambe_t *c)
 {
+	c->err_rate = 0;
+	c->energy = ENERGY_INIT;
+	c->amp_max = AMP_MAX_CLEAN;
 	memset(&c->history, 0, sizeof(c->history));
 	mbe_est_init(&c->estimate);
 	mbe_mem_t m = synth_mem(c);
@@ -187,6 +221,94 @@ void dstar_ambe_decode(dstar_ambe_t *c, const uint8_t bits[DSTAR_AMBE_BITS], int
 	if (status == DSTAR_VOICE_OK)
 		for (int i = 0; i < c->params.L; i++)
 			c->params.a[i] = fxp_sat16((int32_t)c->params.a[i] - RX_HEADROOM);
+	int repeat = mbe_synth_frame(&m, &c->params, status == DSTAR_VOICE_BAD, pcm);
+	if (repeat > MBE_REPEAT_MAX)
+		memset(&c->history, 0, sizeof(c->history));
+}
+
+// Smoothing under errors, on the model amplitudes (h->logm, log2 Q11) of the frame just unpacked into p: the energy
+// is followed on every frame, the rest only when the channel or this frame had errors. Then the amplitudes the
+// synthesis takes are rebuilt from the model with the voicing it ends with. Returns whether anything changed.
+static bool smooth(dstar_ambe_t *c, unsigned pitch, int total)
+{
+	mbe_params_t *p = &c->params;
+	const int16_t *model = c->history.logm;
+	int L = p->L;
+	uint32_t r0 = 0, am = 0;
+	bool changed = false;
+
+	for (int l = 0; l < L; l++)
+		r0 += (uint32_t)mbe_exp2_q11(fxp_clamp(2 * model[l], -32768, 26 * Q11));
+	c->energy = c->energy - c->energy / 20 + r0 / 20;
+	if (c->energy < ENERGY_MIN)
+		c->energy = ENERGY_MIN;
+	if (c->err_rate <= ER_CLEAN && total == 0)
+		return false;
+
+	int32_t lg = 0;
+	// voicing (four unprotected bits): a harmonic louder than V = 45.255 E^0.375 / exp(277.26 rate), or 1.414 E^0.375
+	// on a poor channel, is taken as voiced whatever its bit says
+	{
+		int32_t lv = (3 * mbe_log2_q11(c->energy)) >> 3;
+
+		lv += c->err_rate <= ER_SOME ? 11264 - (int32_t)((400u * c->err_rate) >> 13) : 1024;
+		for (int l = 0; l < L; l++)
+			if (model[l] > lv && !p->v[l]) {
+				p->v[l] = 1;
+				changed = true;
+			}
+	}
+	// amplitudes: their sum is held to a limit that is 20480 on a clean channel and shrinks while errors keep coming
+	if (c->err_rate <= ER_CLEAN && total <= 2)
+		c->amp_max = AMP_MAX_CLEAN;
+	else
+		c->amp_max = (int32_t)fxp_clamp(c->amp_max + 6000 - AMP_SHRINK * total, 1, 1 << 26);
+	for (int l = 0; l < L; l++)
+		am += (uint32_t)mbe_exp2_q11(fxp_clamp(model[l] + 4 * Q11, -32768, 24 * Q11));	// Q4
+	if (((uint32_t)c->amp_max << 4) <= am) {
+		lg = mbe_log2_q11((uint32_t)c->amp_max << 4) - mbe_log2_q11(am);
+		changed = true;
+	}
+	if (changed)
+		for (int l = 0; l < L; l++)
+			p->a[l] = fxp_sat16(model[l] + lg + VOICE_GAIN + (p->v[l] ? 0 : noise_gain[pitch]) - RX_HEADROOM);
+	return changed;
+}
+
+void dstar_ambe_decode_errs(dstar_ambe_t *c, const uint8_t bits[DSTAR_AMBE_BITS], int c0, int c1,
+	int16_t pcm[MBE_FRAME_LEN])
+{
+	mbe_mem_t m = synth_mem(c);
+	int total = bits ? c0 + c1 : 0;
+	int status = DSTAR_VOICE_BAD;
+
+	if (bits) {
+		c->err_rate = c->err_rate - c->err_rate / 20 + ER_STEP * (uint32_t)total;
+		// both words at the most their codes correct: most likely a wrong correction, not the frame sent. Tuned
+		// against PESQ on random and fading (Gilbert-Elliott) channels: a looser rule costs more on random errors
+		// than it saves in fades
+		if (!(c0 >= 3 && total >= 6))
+			status = dstar_ambe_unpack(&c->history, bits, &c->params);
+	} else {
+		// lost or uncorrectable: the channel is worse than any count says
+		c->err_rate = c->err_rate - c->err_rate / 20 + ER_STEP * 4u;
+	}
+	if (status == DSTAR_VOICE_SILENCE || c->err_rate > ER_MUTE) {
+		bool mute = status != DSTAR_VOICE_SILENCE;
+		memset(&c->params, 0, sizeof c->params);
+		memset(&c->history, 0, sizeof c->history);
+		mbe_synth_frame(&m, &c->params, 0, pcm);
+		if (mute)
+			c->amp_max = AMP_MAX_CLEAN;
+		return;
+	}
+	if (status == DSTAR_VOICE_OK) {
+		unsigned pitch = (unsigned)(bits[0] << 6 | bits[1] << 5 | bits[2] << 4 | bits[3] << 3 | bits[4] << 2 |
+					    bits[5] << 1 | bits[48]);
+		for (int i = 0; i < c->params.L; i++)
+			c->params.a[i] = fxp_sat16((int32_t)c->params.a[i] - RX_HEADROOM);
+		smooth(c, pitch < 120 ? pitch : 119, total);
+	}
 	int repeat = mbe_synth_frame(&m, &c->params, status == DSTAR_VOICE_BAD, pcm);
 	if (repeat > MBE_REPEAT_MAX)
 		memset(&c->history, 0, sizeof(c->history));
@@ -259,7 +381,7 @@ void dstar_ambe_encode(dstar_ambe_t *c, const int16_t pcm[MBE_FRAME_LEN], uint8_
 		for (unsigned v = 0; v < 16; v++) {
 			unsigned miss = 0;
 			for (unsigned i = 0; i < n; i++)
-				miss += (p->v[i] != voicing[v][band(p->w0, i)]) * (i < n / 2 ? 2u : 1u);
+				miss += (p->v[i] != voiced(v, p->w0, i)) * (i < n / 2 ? 2u : 1u);
 			if (miss < best) {
 				best = miss;
 				b[1] = v;
@@ -270,13 +392,11 @@ void dstar_ambe_encode(dstar_ambe_t *c, const int16_t pcm[MBE_FRAME_LEN], uint8_
 	predict(&c->history, n, residual);
 	int32_t sum = 0;
 	for (unsigned i = 0; i < n; i++) {
-		int32_t a = p->a[i] == MBE_A_SILENT ? -8 * Q11 : p->a[i] - VOICE_GAIN;
-		// The decoded TX envelope loses presence above 1.5 kHz. Compensate in the
-		// log-amplitude model before quantization, leaving silent bins and pitch alone.
-		unsigned freq_band = band(p->w0, i);
-		if (p->a[i] != MBE_A_SILENT && freq_band > 2)
-			a += (int32_t)(freq_band - 2u) * (Q11 / 8);
-		if (!voicing[b[1]][freq_band])
+		// The estimator's amplitudes are PCM amplitudes: DVSI's model scale as it is (VOICE_GAIN 0). The old
+		// "presence" lift above 1.5 kHz made up for the harmonic count mbelib had wrong; with DVSI's count the
+		// envelope reaches the far end where it belongs and needs no lift
+		int32_t a = p->a[i] == MBE_A_SILENT ? -8 * Q11 : p->a[i] - VOICE_GAIN - TX_HEADROOM;
+		if (!voiced(b[1], p->w0, i))
 			a -= noise_gain[b[0]];
 		residual[i] = fxp_clamp(a, -8 * Q11, 14 * Q11) - residual[i];
 		sum += residual[i];

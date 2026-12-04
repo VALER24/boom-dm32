@@ -1,0 +1,365 @@
+diff --git a/Makefile b/Makefile
+index f8dc713..e14f272 100644
+--- a/Makefile
++++ b/Makefile
+@@ -345,6 +345,44 @@ $(C2_OBJ): CFLAGS_3P += -Icore/codec2 -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_320
+ 	$(if $(call feature_on,M17_HIFI_DEC),-DCODEC2_HIFI_3200_DEC=1)
+ endif
+ 
++# xombe's D-STAR decoder (third_party/xombe, vendored MIT code, its VENDORED.md): only the receive decoder's files
++ifeq ($(CONFIG_DSTAR_XOMBE),y)
++XO_SRC := $(addprefix third_party/xombe/, \
++	src/common/bits.c \
++	src/common/params.c \
++	src/common/tone_table.c \
++	src/common/version.c \
++	src/common/voicing.c \
++	src/dsp/fft.c \
++	src/dsp/window.c \
++	src/dsp/biquad.c \
++	src/dsp/lcg.c \
++	src/tables/tables.c \
++	src/tables/dsp_tables.c \
++	src/tables/cq_q15_tables.c \
++	src/dec/decoder.c \
++	src/dec/smooth.c \
++	src/dec/enhance.c \
++	src/dec/synth_voiced.c \
++	src/dec/synth_unvoiced.c \
++	src/dec/synth_tone.c \
++	src/dec/conceal.c \
++	src/dec/dkern_q15.c \
++	src/fec/golay.c \
++	src/fec/pn.c \
++	src/fec/interleave.c \
++	src/fec/stats.c \
++	src/dstar/fec.c \
++	src/dstar/params.c \
++	src/dstar/decoder.c \
++	src/common/cquant.c \
++	src/tables/dstar_tables.c)
++XO_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(XO_SRC))
++OBJ += $(XO_OBJ)
++$(XO_OBJ): CFLAGS_3P += -Ithird_party/xombe/include -Ithird_party/xombe/src -DNDEBUG
++$(BUILD)/core/dstar/radio_dstar.o: CFLAGS_APP += -Ithird_party/xombe/include
++endif
++
+ # No built-in suffix rules (the .S -> .s rule deletes sources on case-insensitive file systems, gotchas 13.3)
+ .SUFFIXES:
+ .PHONY: all codec clean size stack-check test print-config print-cc print-unsupported print-not-written print-required print-maximal-skip print-maximal-vars
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index 3177954..c7da546 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -997,7 +997,9 @@ const hal_radio_t dm32_radio = {
+ 	.status = status,
+ 	.audio = audio,
+ #if CONFIG_DSTAR
+-	.dstar_mic_preamp_q8 = 512u,	// +6 dB for the quiet microphone PCM path
++	// Unity: the D-STAR encoder works on DVSI's level scale (core/dstar/ambe2400.c), as the DMR codec does with these
++	// same microphone samples. The +6 dB it had (512) made up for part of the old x7 offset, never all of it
++	.dstar_mic_preamp_q8 = 256u,
+ #endif
+ 	.volume = NULL,
+ 	.fm_squelch_l1_margin = 2,	// loosen level 1 within the close hysteresis
+diff --git a/config/features.mk b/config/features.mk
+index 63c241b..0f72d3d 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -339,6 +339,10 @@ CONFIG_YSF ?= $(CONFIG_DMR)
+ CONFIG_M17 ?= n
+ # Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).
+ CONFIG_DSTAR ?= n
++# D-STAR receive through xombe's AMBE 2400 decoder (third_party/xombe, MIT, VENDORED.md): DVSI-matched pitch, harmonic
++# count and synthesis. Falls back to the built-in decoder by itself if a frame runs too long. About 5 KB of the lent
++# vocoder window, 4 KB more codec stack
++CONFIG_DSTAR_XOMBE ?= $(CONFIG_DSTAR)
+ # Derived, never set by hand (a command line or a board's config.mk that sets one stops the build): AIR the air
+ # interface, on with an air-framed mode (P25, NXDN, YSF); IMBE is the P25 voice decoder and MBE also provides M17 DSP.
+ $(foreach f,AIR IMBE MBE,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived from CONFIG_P25, \
+@@ -372,7 +376,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
+ 
+ FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
+ 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
+-	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR AIR_RAW UI_KAWAII MDC1200
++	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR DSTAR_XOMBE AIR_RAW UI_KAWAII MDC1200
+ 
+ # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
+ # first). Empty when it names none, which counts as a narrow panel
+diff --git a/core/config.h b/core/config.h
+index e901888..d1fca1e 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -370,6 +370,10 @@
+ #ifndef CONFIG_DSTAR
+ #define CONFIG_DSTAR			0
+ #endif
++// D-STAR receive through the vendored xombe decoder (third_party/xombe), with the built-in decoder as its fallback
++#ifndef CONFIG_DSTAR_XOMBE
++#define CONFIG_DSTAR_XOMBE		0
++#endif
+ #ifndef CONFIG_AIR
+ #define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF)
+ #endif
+diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
+index 1778817..1a18bcf 100644
+--- a/core/dstar/radio_dstar.c
++++ b/core/dstar/radio_dstar.c
+@@ -26,7 +26,16 @@
+ #define SIMPLEX_ACQUIRE_MS 120u
+ #define PCM_PERIOD_US (AUDIO_BLOCK_MS * 1000u)
+ #define MAX_CODEC_DEBT_US (2u * PCM_PERIOD_US)
++#if CONFIG_DSTAR_XOMBE
++#include "xombe.h"
++// xombe's noise synthesis takes about 6 KB of stack on its own
++#define STACK_BYTES 12288u
++// A received frame's decode may take this long; three frames over it in a row and the call goes on with the built-in
++// decoder (the radio keeps up, the speaker never stalls). 12 of the 20 ms leave the rest to the modem and the UI
++#define XOMBE_BUDGET_US 12000u
++#else
+ #define STACK_BYTES 8192u
++#endif
+ #define LOAD(field) __atomic_load_n(&(field), __ATOMIC_ACQUIRE)
+ #define STORE(field, value) __atomic_store_n(&(field), (value), __ATOMIC_RELEASE)
+ 
+@@ -51,6 +60,12 @@ typedef struct {
+ 	uint32_t message_version;
+ 	char message[DSTAR_MESSAGE_CHARS + 1];
+ 	dstar_header_t header;
++#if CONFIG_DSTAR_XOMBE
++	xombe_dec_mem xdec_mem;		// the receive decoder (third_party/xombe)
++	xombe_dec *xdec;		// NULL: not set up, the built-in decoder plays
++	uint8_t xombe_slow;		// frames over XOMBE_BUDGET_US in a row
++	bool xombe_off;			// fell back to the built-in decoder for the rest of the session
++#endif
+ } dstar_radio_t;
+ 
+ static const hal_audio_t *audio;
+@@ -249,6 +264,10 @@ static void codec_block(void *arg)
+ 		r->codec_debt_us = 0;
+ 		r->rx_recovering = false;
+ 		dstar_ambe_reset(&r->codec);
++#if CONFIG_DSTAR_XOMBE
++		r->xdec = r->xombe_off ? NULL : xombe_dec_init(&r->xdec_mem, XOMBE_DSTAR);
++		r->xombe_slow = 0;
++#endif
+ 		r->lead = (audio->speaker_lead_ms + AUDIO_BLOCK_MS - 1u) / AUDIO_BLOCK_MS;
+ 	}
+ 	uint8_t raw[DSTAR_AMBE_BITS], frame[DSTAR_VOICE_BYTES];
+@@ -277,8 +296,30 @@ static void codec_block(void *arg)
+ 			return;
+ 		}
+ 		bool received = get(&r->rx, gen, frame);
+-		if (received || LOAD(r->ended) != gen)
+-			dstar_ambe_decode(&r->codec, received && dstar_ambe_wire_decode(frame, raw) ? raw : NULL, b->spk);
++		if (received || LOAD(r->ended) != gen) {
++#if CONFIG_DSTAR_XOMBE
++			if (r->xdec) {
++				// xombe does the frame's FEC, its error rule, concealment and the synthesis
++				uint32_t t0 = board.air->now_us();
++				xombe_dec_frame(r->xdec, received ? frame : NULL, received ? 0u : XOMBE_FLAG_LOST, b->spk);
++				if (board.air->now_us() - t0 > XOMBE_BUDGET_US) {
++					if (++r->xombe_slow >= 3) {
++						r->xombe_off = true;	// too slow on this core: the built-in decoder from here on
++						r->xdec = NULL;
++					}
++				} else {
++					r->xombe_slow = 0;
++				}
++			} else
++#endif
++			{
++				// The Golay words' corrections drive the concealment: a weak or fading signal dips instead of
++				// squawking
++				int c0 = 0, c1 = 0;
++				bool ok = received && dstar_ambe_wire_decode_errs(frame, raw, &c0, &c1);
++				dstar_ambe_decode_errs(&r->codec, ok ? raw : NULL, c0, c1, b->spk);
++			}
++		}
+ 	}
+ 	// An interrupt or a costly frame can run late once. Cut only when the codec falls
+ 	// two blocks behind the 20 ms stream, counting time it recovers on faster blocks.
+@@ -410,9 +451,49 @@ void radio_dstar_end(void)
+ #endif
+ }
+ 
++// The URCALL override: one writer (the UI task), one reader (the radio task at PTT). The sequence count is odd while a
++// write is under way; the reader copies, then checks the count did not move
++static struct {
++	uint32_t seq;
++	uint16_t number;
++	uint32_t rx_hz;
++	char ur[8];
++	bool on;
++} ur_now;
++
++void radio_dstar_ur_set(uint16_t number, uint32_t rx_hz, const char *ur)
++{
++	__atomic_add_fetch(&ur_now.seq, 1u, __ATOMIC_ACQ_REL);
++	ur_now.on = ur != NULL;
++	ur_now.number = number;
++	ur_now.rx_hz = rx_hz;
++	if (ur != NULL)
++		memcpy(ur_now.ur, ur, sizeof ur_now.ur);
++	__atomic_add_fetch(&ur_now.seq, 1u, __ATOMIC_ACQ_REL);
++}
++
++static bool ur_take(uint16_t number, uint32_t rx_hz, uint8_t out[8])
++{
++	for (int tries = 0; tries < 4; tries++) {
++		uint32_t seq = __atomic_load_n(&ur_now.seq, __ATOMIC_ACQUIRE);
++		if (seq & 1u)
++			continue;
++		bool on = ur_now.on && ur_now.number == number && ur_now.rx_hz == rx_hz;
++		memcpy(out, ur_now.ur, 8);
++		if (__atomic_load_n(&ur_now.seq, __ATOMIC_ACQUIRE) == seq)
++			return on;
++	}
++	return false;
++}
++
+ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
+ {
+-	return radio && dstar_channel_route(number, channel, &radio->header);
++	if (!radio || !dstar_channel_route(number, channel, &radio->header))
++		return false;
++	uint8_t ur[8];
++	if (ur_take(number, channel->rx_hz, ur))
++		memcpy(radio->header.ur, ur, sizeof ur);
++	return true;
+ }
+ 
+ bool radio_dstar_poll(radio_dstar_view_t *view)
+diff --git a/core/dstar/radio_dstar.h b/core/dstar/radio_dstar.h
+index d334efb..0fc9f85 100644
+--- a/core/dstar/radio_dstar.h
++++ b/core/dstar/radio_dstar.h
+@@ -31,6 +31,10 @@ bool radio_dstar_running(void);
+ bool radio_dstar_streaming(void);
+ void radio_dstar_begin(void);
+ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number);
++// URCALL for now (Quick menu > UR, CQ, Echo, Unlink): eight characters, padded, for the channel number (0 the VFO) on
++// rx_hz; PTT sends it while that channel is the one keyed, in place of the channel's own. ur NULL clears it. Called
++// from the UI task; radio_dstar_set_tx_route reads it at PTT
++void radio_dstar_ur_set(uint16_t number, uint32_t rx_hz, const char *ur);
+ void radio_dstar_end(void);
+ bool radio_dstar_poll(radio_dstar_view_t *view);
+ extern const radio_air_ops_t radio_dstar_air;
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 3d7357c..ec6da13 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2260,6 +2260,19 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+ #if CONFIG_DSTAR
+ 	if (v->ch.mode == RADIO_MODE_DSTAR) {
+ 		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
++		// URCALL set for now from the Quick menu: who PTT calls, with the temporary dot
++		if (ui_dstar_ur_temp(v)) {
++			char ur[9];
++			ui_dstar_ur(v, ur);
++			const char *u = ur;
++			while (*u == ' ')
++				u++;
++			sb_init(&b, buf, sizeof buf);
++			sb_str(&b, GLYPH_DOT "UR ");
++			sb_str(&b, u);
++			if (x + gfx_text_width(f, buf) <= w)
++				x = gfx_text(f, x, y, buf, ui_col.warn) + f->w;
++		}
+ 		if (v->dstar.source[0] && x + gfx_text_width(f, v->dstar.source) <= w)
+ 			gfx_text(f, x, y, v->dstar.source, ui_col.fg);
+ 		return;
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index cf341d3..895e7d4 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -433,6 +433,50 @@ RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c
+ radioCoreTestDstar: $(RCDSTAR) $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h)
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+ 		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCDSTAR) -lm
++# The same radio core with D-STAR receive through xombe (third_party/xombe, vendored MIT code): its decoder's files built
++# once into a library with their own flags (third-party code: no warnings asked of it)
++XOMBE_DIR := $(abspath $(ROOT)/third_party/xombe)
++XOMBE_SRCS := $(addprefix $(XOMBE_DIR)/, \
++	src/common/bits.c \
++	src/common/params.c \
++	src/common/tone_table.c \
++	src/common/version.c \
++	src/common/voicing.c \
++	src/dsp/fft.c \
++	src/dsp/window.c \
++	src/dsp/biquad.c \
++	src/dsp/lcg.c \
++	src/tables/tables.c \
++	src/tables/dsp_tables.c \
++	src/tables/cq_q15_tables.c \
++	src/dec/decoder.c \
++	src/dec/smooth.c \
++	src/dec/enhance.c \
++	src/dec/synth_voiced.c \
++	src/dec/synth_unvoiced.c \
++	src/dec/synth_tone.c \
++	src/dec/conceal.c \
++	src/dec/dkern_q15.c \
++	src/fec/golay.c \
++	src/fec/pn.c \
++	src/fec/interleave.c \
++	src/fec/stats.c \
++	src/dstar/fec.c \
++	src/dstar/params.c \
++	src/dstar/decoder.c \
++	src/common/cquant.c \
++	src/tables/dstar_tables.c)
++out/xombe/libxombe.a: $(XOMBE_SRCS) $(wildcard $(XOMBE_DIR)/include/*.h)
++	@mkdir -p out/xombe
++	rm -f out/xombe/*.o out/xombe/libxombe.a
++	for f in $(XOMBE_SRCS); do o=out/xombe/$$(echo $${f#$(XOMBE_DIR)/} | tr / _ | sed 's/\.c$$/.o/'); \
++		$(CC) -O2 -g -std=gnu99 -w -I$(XOMBE_DIR)/include -I$(XOMBE_DIR)/src -c $$f -o $$o || exit 1; done
++	ar rcs out/xombe/libxombe.a out/xombe/*.o
++TESTS += radioCoreTestDstarXombe
++radioCoreTestDstarXombe: $(RCDSTAR) out/xombe/libxombe.a $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h)
++	$(CC) $(CFLAGS) $(CORE_HAL) -I. -I$(XOMBE_DIR)/include -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 \
++		-DCONFIG_APRS=0 -DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DCONFIG_DSTAR_XOMBE=1 \
++		-DHAL_VOCODER_LEND_BYTES=0x8000 -o $@ $(RCDSTAR) out/xombe/libxombe.a -lm
+ endif
+ 
+ # The same with P25 trunking (CONFIG_P25_TRUNK): a trunked site on the fake air, the follower in the radio core
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 7fb5572..3ff0810 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -13051,7 +13051,9 @@ static void test_dstar_memory(void)
+ 	radio_set_mic_gain(saved_gain);
+ 	// The 5-to-10 change boosts decoded energy, subject to the input peak limiter and AMBE quantization.
+ 	CHECK(energy[0] > 0 && energy[1] > 6 * energy[0] && energy[1] < 16 * energy[0]);
+-	CHECK(energy[2] > 12 * energy[1] && energy[2] < 50 * energy[1]);
++	// On DVSI's level scale this loud test tone (-22 dBFS rms) sits a few dB under the top gain code at the center
++	// setting, so the top step is held there: louder, never clipped
++	CHECK(energy[2] > 2 * energy[1] && energy[2] < 50 * energy[1]);
+ 	CHECK(energy[3] * 100 > energy[2] * 90 && energy[3] * 100 < energy[2] * 110);
+ 	CHECK(energy[4] > 2 * energy[1] && energy[4] < 7 * energy[1]);
+ 	fake_radio.dstar_mic_preamp_q8 = 0;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index c6b8885..8eadf5f 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -686,10 +686,15 @@ static const flow_t flows[] = {
+ 	{ "E on a radio with AM: OK on the Mode row keeps it AM", "am ok 5 up up ok down down down ok 1 2 1 5 0 0 ok up",
+ 	  "ok", "toast=Air_band:_receive_only shows=AM hides=FM hides=Color_code hides=RX_CTCSS", 1, false },
+ #if CONFIG_DSTAR
+-	{ "D-STAR stored channel shows fixed width in Quick", "dstar dlmode:dstar",
+-	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=0 screen=quick shows=6.25k hides=12.5k", 2, false },
+-	{ "D-STAR VFO shows fixed width in Quick", "dstar vfokey dlmode:dstar",
+-	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=1 screen=quick shows=6.25k hides=12.5k", 2, false },
++	// D-STAR's Quick tiles route on the spot (the width is fixed, so tile 8 is Unlink): 2 URCALL, 3 CQ, 8 Unlink, 9 Echo
++	{ "D-STAR stored channel unlinks from Quick", "dstar dlmode:dstar",
++	  "quick 8 expect:toast=Unlink:_key_PTT_1_s,_then_press_CQ wait:4000", "mode=dstar vfo=0 screen=quick shows=Unlink hides=12.5k", 2, false },
++	{ "D-STAR VFO unlinks from Quick", "dstar vfokey dlmode:dstar",
++	  "quick 8 expect:toast=Unlink:_key_PTT_1_s,_then_press_CQ wait:4000", "mode=dstar vfo=1 screen=quick shows=Unlink hides=12.5k", 2, false },
++	{ "D-STAR Echo then CQ from Quick", "dstar dlmode:dstar",
++	  "quick 9 expect:toast=Echo:_talk,_release,_hear_yourself wait:4000 3", "mode=dstar screen=quick toast=URCALL_CQCQCQ:_calling_everyone shows=CQCQCQ", 3, false },
++	{ "D-STAR URCALL typed in Quick", "dstar dlmode:dstar",
++	  "quick 2", "mode=dstar screen=text", 2, false },
+ 	{ "D-STAR is selectable in a stored channel", "dstar ok 5 ok down down", "ok",
+ 	  "focus=Mode shows=D-STAR hides=Color_code hides=RX_CTCSS", 1, false },
+ 	{ "D-STAR can save a stored channel", "dstar ok 5 ok down down ok", "long:ok",

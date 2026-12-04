@@ -326,6 +326,15 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-dtmf-gnss-home-frequency.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-gps-bds-default.patch', cwd=tree)
 	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	# K0NNK: color and Motorola themes (Settings > Display > Theme), D-STAR routing on the spot (Quick menu UR, CQ,
+	# Unlink, Echo), the channel editor's explanations of URCALL, RPT1, RPT2, NAC, RAN, DG-ID and CAN
+	run('git', 'apply', '--binary', PATCH_DIR / 'k0nnk-themes-routing.patch', cwd=tree)
+	if dstar:
+		# D-STAR receive through xombe's decoder (src/xombe, MIT), the built-in decoder as its fallback; the
+		# microphone at unity now that the encoder works on DVSI's level scale (src/dstar/ambe2400.c)
+		run('git', 'apply', '--binary', PATCH_DIR / 'k0nnk-dstar-xombe.patch', cwd=tree)
+		shutil.copytree(ROOT / 'src/xombe', tree / 'third_party/xombe')
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

@@ -1,0 +1,1872 @@
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index d637c9b..d1f9342 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -274,7 +274,9 @@ typedef struct {
+ 	uint8_t rs_fm_mdc_when;	// default FM MDC-1200 PTT timing, zero when off
+ 	uint8_t dstar_dprs;	// opt-in position on D-STAR PTT
+ 	int8_t p25_tx_offset_steps;	// signed 50 Hz steps, zero on older settings
+-	uint8_t reserved_fm_mdc;
++	// The color theme past the original four (was reserved_fm_mdc: 0 in an older record): 0 = theme's two bits say,
++	// else the UI's theme number + 1. Older firmware reads the two bits, which a new theme leaves at 0 (dark)
++	uint8_t ui_theme_ext;
+ } settings_t;
+ 
+ // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
+@@ -365,7 +367,17 @@ static inline void settings_set_aprs_cp_ssid(settings_t *s, uint8_t ssid_plus_1)
+ // updown_home bit 7 Home's talk line order (0, older records: talkgroup number first, 1: its name first)
+ #define SETTINGS_SMALL_MASK	0x03u
+ #define SETTINGS_HOME_LABEL_FIRST	0x80u
+-static inline uint8_t settings_theme(const settings_t *s) { return s->theme & SETTINGS_SMALL_MASK; }
++static inline uint8_t settings_theme(const settings_t *s)
++{
++	return s->ui_theme_ext ? (uint8_t)(s->ui_theme_ext - 1u) : (uint8_t)(s->theme & SETTINGS_SMALL_MASK);
++}
++// Store a theme number: one of the original four in the two bits (the extension cleared), any other in the extension
++// with the bits at 0, so older firmware falls back to the dark theme
++static inline void settings_set_theme(settings_t *s, uint8_t theme)
++{
++	s->theme = (uint8_t)((s->theme & ~SETTINGS_SMALL_MASK) | (theme < 4u ? theme : 0u));
++	s->ui_theme_ext = theme < 4u ? 0u : (uint8_t)(theme + 1u);
++}
+ static inline uint8_t settings_updown_home(const settings_t *s)
+ {
+ 	return (s->updown_home & 3u) <= 2u ? s->updown_home & 3u : 0;
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index ffbf111..cfd5048 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "No incluido en esta versión"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CHARS"
++msgid "URCALL: up to 8 of A-Z, 0-9, / and space"
++msgstr "URCALL: hasta 8 de A-Z, 0-9, / y espacio"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_NOT_HERE"
++msgid "URCALL is for D-STAR channels"
++msgstr "URCALL es para canales D-STAR"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_SET"
++msgid "URCALL set until you change channel"
++msgstr "URCALL fijado hasta cambiar de canal"
++
+ #: core/ui/ui_app.c
+ msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
+ msgid "Color code: not in this build"
+@@ -557,6 +572,26 @@ msgctxt "QUICK_WHY_NO_PRIVACY_KEY"
+ msgid "No privacy key: set one in Settings > Privacy"
+ msgstr "Sin clave: defínela en Ajustes > Privacidad"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CQ"
++msgid "URCALL CQCQCQ: calling everyone"
++msgstr "URCALL CQCQCQ: llamando a todos"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_UNLINK"
++msgid "Unlink: key PTT 1 s, then press CQ"
++msgstr "Desenlazar: PTT 1 s, luego CQ"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_ECHO"
++msgid "Echo: talk, release, hear yourself"
++msgstr "Eco: habla, suelta y escúchate"
++
++#: core/ui/ui_app.c
++msgctxt "QUICK_LABEL_DEST_TITLE"
++msgid "Destination"
++msgstr "Destino"
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_POWER"
+ msgid "Power "
+@@ -2738,15 +2773,50 @@ msgid "Zones: change them with qdmr for now"
+ msgstr "Zonas: por ahora cámbialas con qdmr"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_EMPTY_CHANNEL"
+-msgid "Empty channel"
+-msgstr "Canal vacío"
++msgctxt "CHAN_HELP_URCALL"
++msgid "{Who: CQCQCQ, a call, REF001CL, U|CQCQCQ, call, REF001CL}"
++msgstr "{A quién: CQCQCQ, indicativo, REF001CL|CQCQCQ, ind., REF001CL}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT1"
++msgid "{Your hotspot/rptr: N0CALL B|Hotspot: N0CALL B}"
++msgstr "{Tu hotspot/repetidor: N0CALL B|Hotspot: N0CALL B}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT2"
++msgid "{Its gateway: N0CALL G|Gateway: N0CALL G}"
++msgstr "{Su gateway: N0CALL G|Gateway: N0CALL G}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_NAC"
++msgid "{P25 access code, usually 293|NAC, usually 293}"
++msgstr "{Código de acceso P25, suele 293|NAC, suele 293}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RAN"
++msgid "{NXDN access no., usually 1|RAN, usually 1}"
++msgstr "{Acceso NXDN, suele ser 1|RAN, suele 1}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_DGID"
++msgid "{Fusion group ID, 0 hears all|DG-ID, 0 = all}"
++msgstr "{Grupo Fusion, 0 oye todos|DG-ID, 0 = todos}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_CAN"
++msgid "{M17 access no., usually 0|CAN, usually 0}"
++msgstr "{Acceso M17, suele ser 0|CAN, suele 0}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHANGE_HOLD_OK_SAVE"
+ msgid "{OK change  hold OK save  Back|OK change  hold OK save}"
+ msgstr "{OK cambiar  mant OK guardar  Atrás|OK cambiar  mant OK guardar}"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_EMPTY_CHANNEL"
++msgid "Empty channel"
++msgstr "Canal vacío"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_HINT_TUNE"
+ msgid "OK tunes to it  Back"
+@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+ msgstr "Inicio centrado"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_DARK"
+-msgid "Dark"
+-msgstr "Oscuro"
++msgctxt "SET_VALUE_THEME_WHITE_ON_BLACK"
++msgid "{Dark (white on black)|Dark}"
++msgstr "{Oscuro (blanco sobre negro)|Oscuro}"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_LIGHT"
+-msgid "Light"
+-msgstr "Claro"
++msgctxt "SET_VALUE_THEME_BLACK_ON_WHITE"
++msgid "{Light (black on white)|Light}"
++msgstr "{Claro (negro sobre blanco)|Claro}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
+@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+ msgid "Night (red)"
+ msgstr "Noche (rojo)"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_OCEAN"
++msgid "{Ocean blue|Ocean}"
++msgstr "{Azul océano|Océano}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_FOREST"
++msgid "{Forest green|Forest}"
++msgstr "{Verde bosque|Bosque}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_AMBER"
++msgid "Amber"
++msgstr "Ámbar"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_PURPLE"
++msgid "{Royal purple|Purple}"
++msgstr "{Morado real|Morado}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_MOTOROLA_DAY"
++msgid "{Motorola day|Moto day}"
++msgstr "{Motorola día|Moto día}"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_DEFAULT"
+ msgid "Default"
+@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+ msgid "0-9 open  Back"
+ msgstr "0-9 abrir  Atrás"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_DARK"
++msgid "Dark"
++msgstr "Oscuro"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
+ msgid "Talk permit tone: not in this build"
+@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+ msgid "Trunk"
+ msgstr "Tronc"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_UNLINK"
++msgid "Unlink"
++msgstr "Unlink"
++
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_ECHO"
++msgid "Echo"
++msgstr "Eco"
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_NXDN_RATE"
+ msgid "NXDN rate"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index b877a3a..ecbcabc 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non disponible"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CHARS"
++msgid "URCALL: up to 8 of A-Z, 0-9, / and space"
++msgstr "URCALL : 8 de A-Z, 0-9, / et espace"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_NOT_HERE"
++msgid "URCALL is for D-STAR channels"
++msgstr "URCALL : canaux D-STAR seulement"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_SET"
++msgid "URCALL set until you change channel"
++msgstr "URCALL réglé jusqu'au changement de canal"
++
+ #: core/ui/ui_app.c
+ msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
+ msgid "Color code: not in this build"
+@@ -557,6 +572,26 @@ msgctxt "QUICK_WHY_NO_PRIVACY_KEY"
+ msgid "No privacy key: set one in Settings > Privacy"
+ msgstr "Définir clé de chiff. (Reglages)"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CQ"
++msgid "URCALL CQCQCQ: calling everyone"
++msgstr "URCALL CQCQCQ : appel à tous"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_UNLINK"
++msgid "Unlink: key PTT 1 s, then press CQ"
++msgstr "Délier : PTT 1 s, puis CQ"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_ECHO"
++msgid "Echo: talk, release, hear yourself"
++msgstr "Écho : parlez, relâchez, écoutez"
++
++#: core/ui/ui_app.c
++msgctxt "QUICK_LABEL_DEST_TITLE"
++msgid "Destination"
++msgstr "Destination"
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_POWER"
+ msgid "Power "
+@@ -2738,15 +2773,50 @@ msgid "Zones: change them with qdmr for now"
+ msgstr "Zones: modif via qdmr"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_EMPTY_CHANNEL"
+-msgid "Empty channel"
+-msgstr "Canal vide"
++msgctxt "CHAN_HELP_URCALL"
++msgid "{Who: CQCQCQ, a call, REF001CL, U|CQCQCQ, call, REF001CL}"
++msgstr "{Qui : CQCQCQ, indicatif, REF001CL|CQCQCQ, indic., REF001CL}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT1"
++msgid "{Your hotspot/rptr: N0CALL B|Hotspot: N0CALL B}"
++msgstr "{Votre hotspot/relais : N0CALL B|Hotspot : N0CALL B}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT2"
++msgid "{Its gateway: N0CALL G|Gateway: N0CALL G}"
++msgstr "{Sa passerelle : N0CALL G|Passerelle : N0CALL G}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_NAC"
++msgid "{P25 access code, usually 293|NAC, usually 293}"
++msgstr "{Code d'accès P25, souvent 293|NAC, souvent 293}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RAN"
++msgid "{NXDN access no., usually 1|RAN, usually 1}"
++msgstr "{Accès NXDN, souvent 1|RAN, souvent 1}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_DGID"
++msgid "{Fusion group ID, 0 hears all|DG-ID, 0 = all}"
++msgstr "{Groupe Fusion, 0 entend tout|DG-ID, 0 = tous}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_CAN"
++msgid "{M17 access no., usually 0|CAN, usually 0}"
++msgstr "{Accès M17, souvent 0|CAN, souvent 0}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHANGE_HOLD_OK_SAVE"
+ msgid "{OK change  hold OK save  Back|OK change  hold OK save}"
+ msgstr "{OK modif mtnOK sauv|OK modif mtnOK sauv}"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_EMPTY_CHANNEL"
++msgid "Empty channel"
++msgstr "Canal vide"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_HINT_TUNE"
+ msgid "OK tunes to it  Back"
+@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+ msgstr "Accueil centré"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_DARK"
+-msgid "Dark"
+-msgstr "Sombre"
++msgctxt "SET_VALUE_THEME_WHITE_ON_BLACK"
++msgid "{Dark (white on black)|Dark}"
++msgstr "{Sombre (blanc sur noir)|Sombre}"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_LIGHT"
+-msgid "Light"
+-msgstr "Clair"
++msgctxt "SET_VALUE_THEME_BLACK_ON_WHITE"
++msgid "{Light (black on white)|Light}"
++msgstr "{Clair (noir sur blanc)|Clair}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
+@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+ msgid "Night (red)"
+ msgstr "Nuit (rouge)"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_OCEAN"
++msgid "{Ocean blue|Ocean}"
++msgstr "{Bleu océan|Océan}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_FOREST"
++msgid "{Forest green|Forest}"
++msgstr "{Vert forêt|Forêt}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_AMBER"
++msgid "Amber"
++msgstr "Ambre"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_PURPLE"
++msgid "{Royal purple|Purple}"
++msgstr "{Violet royal|Violet}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_MOTOROLA_DAY"
++msgid "{Motorola day|Moto day}"
++msgstr "{Motorola jour|Moto jour}"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_DEFAULT"
+ msgid "Default"
+@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+ msgid "0-9 open  Back"
+ msgstr "0-9 ouvrir  Retour"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_DARK"
++msgid "Dark"
++msgstr "Sombre"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
+ msgid "Talk permit tone: not in this build"
+@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+ msgid "Trunk"
+ msgstr "Trunk"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_UNLINK"
++msgid "Unlink"
++msgstr "Délier"
++
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_ECHO"
++msgid "Echo"
++msgstr "Écho"
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_NXDN_RATE"
+ msgid "NXDN rate"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 8c3acd9..3c289e2 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non incluso in questa versione"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CHARS"
++msgid "URCALL: up to 8 of A-Z, 0-9, / and space"
++msgstr "URCALL: fino a 8 tra A-Z, 0-9, / e spazio"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_NOT_HERE"
++msgid "URCALL is for D-STAR channels"
++msgstr "URCALL è per i canali D-STAR"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_SET"
++msgid "URCALL set until you change channel"
++msgstr "URCALL impostato fino al cambio canale"
++
+ #: core/ui/ui_app.c
+ msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
+ msgid "Color code: not in this build"
+@@ -557,6 +572,26 @@ msgctxt "QUICK_WHY_NO_PRIVACY_KEY"
+ msgid "No privacy key: set one in Settings > Privacy"
+ msgstr "Nessuna chiave: impostala in Impostazioni > Privacy"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CQ"
++msgid "URCALL CQCQCQ: calling everyone"
++msgstr "URCALL CQCQCQ: chiamata a tutti"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_UNLINK"
++msgid "Unlink: key PTT 1 s, then press CQ"
++msgstr "Scollega: PTT 1 s, poi CQ"
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_ECHO"
++msgid "Echo: talk, release, hear yourself"
++msgstr "Eco: parla, rilascia, ascoltati"
++
++#: core/ui/ui_app.c
++msgctxt "QUICK_LABEL_DEST_TITLE"
++msgid "Destination"
++msgstr "Destinazione"
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_POWER"
+ msgid "Power "
+@@ -2738,15 +2773,50 @@ msgid "Zones: change them with qdmr for now"
+ msgstr "Zone: per ora cambiale con qdmr"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_EMPTY_CHANNEL"
+-msgid "Empty channel"
+-msgstr "Canale vuoto"
++msgctxt "CHAN_HELP_URCALL"
++msgid "{Who: CQCQCQ, a call, REF001CL, U|CQCQCQ, call, REF001CL}"
++msgstr "{Chi: CQCQCQ, nominativo, REF001CL|CQCQCQ, nomin., REF001CL}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT1"
++msgid "{Your hotspot/rptr: N0CALL B|Hotspot: N0CALL B}"
++msgstr "{Tuo hotspot/ripetitore: N0CALL B|Hotspot: N0CALL B}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT2"
++msgid "{Its gateway: N0CALL G|Gateway: N0CALL G}"
++msgstr "{Il suo gateway: N0CALL G|Gateway: N0CALL G}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_NAC"
++msgid "{P25 access code, usually 293|NAC, usually 293}"
++msgstr "{Codice accesso P25, di solito 293|NAC, di solito 293}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RAN"
++msgid "{NXDN access no., usually 1|RAN, usually 1}"
++msgstr "{Accesso NXDN, di solito 1|RAN, di solito 1}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_DGID"
++msgid "{Fusion group ID, 0 hears all|DG-ID, 0 = all}"
++msgstr "{Gruppo Fusion, 0 sente tutti|DG-ID, 0 = tutti}"
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_CAN"
++msgid "{M17 access no., usually 0|CAN, usually 0}"
++msgstr "{Accesso M17, di solito 0|CAN, di solito 0}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHANGE_HOLD_OK_SAVE"
+ msgid "{OK change  hold OK save  Back|OK change  hold OK save}"
+ msgstr "{OK cambia  tieni OK salva  Indietro|OK cambia  tieni OK salva}"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_EMPTY_CHANNEL"
++msgid "Empty channel"
++msgstr "Canale vuoto"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_HINT_TUNE"
+ msgid "OK tunes to it  Back"
+@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+ msgstr "Home centrata"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_DARK"
+-msgid "Dark"
+-msgstr "Scuro"
++msgctxt "SET_VALUE_THEME_WHITE_ON_BLACK"
++msgid "{Dark (white on black)|Dark}"
++msgstr "{Scuro (bianco su nero)|Scuro}"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_LIGHT"
+-msgid "Light"
+-msgstr "Chiaro"
++msgctxt "SET_VALUE_THEME_BLACK_ON_WHITE"
++msgid "{Light (black on white)|Light}"
++msgstr "{Chiaro (nero su bianco)|Chiaro}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
+@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+ msgid "Night (red)"
+ msgstr "Notte (rosso)"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_OCEAN"
++msgid "{Ocean blue|Ocean}"
++msgstr "{Blu oceano|Oceano}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_FOREST"
++msgid "{Forest green|Forest}"
++msgstr "{Verde foresta|Foresta}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_AMBER"
++msgid "Amber"
++msgstr "Ambra"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_PURPLE"
++msgid "{Royal purple|Purple}"
++msgstr "{Viola reale|Viola}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_MOTOROLA_DAY"
++msgid "{Motorola day|Moto day}"
++msgstr "{Motorola giorno|Moto giorno}"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_DEFAULT"
+ msgid "Default"
+@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+ msgid "0-9 open  Back"
+ msgstr "0-9 apri  Indietro"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_DARK"
++msgid "Dark"
++msgstr "Scuro"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
+ msgid "Talk permit tone: not in this build"
+@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+ msgid "Trunk"
+ msgstr "Trunk"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_UNLINK"
++msgid "Unlink"
++msgstr "Scollega"
++
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_ECHO"
++msgid "Echo"
++msgstr "Eco"
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_NXDN_RATE"
+ msgid "NXDN rate"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 06ea41d..2f348d3 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -409,6 +409,21 @@ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "本版本无"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CHARS"
++msgid "URCALL: up to 8 of A-Z, 0-9, / and space"
++msgstr ""
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_NOT_HERE"
++msgid "URCALL is for D-STAR channels"
++msgstr ""
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_SET"
++msgid "URCALL set until you change channel"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "WHY_COLOR_CODE_NOT_IN_BUILD"
+ msgid "Color code: not in this build"
+@@ -559,6 +574,26 @@ msgctxt "QUICK_WHY_NO_PRIVACY_KEY"
+ msgid "No privacy key: set one in Settings > Privacy"
+ msgstr "无密钥：在设置 > 加密 中设置"
+ 
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_CQ"
++msgid "URCALL CQCQCQ: calling everyone"
++msgstr ""
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_UNLINK"
++msgid "Unlink: key PTT 1 s, then press CQ"
++msgstr ""
++
++#: core/ui/ui_app.c
++msgctxt "DSTAR_TOAST_UR_ECHO"
++msgid "Echo: talk, release, hear yourself"
++msgstr ""
++
++#: core/ui/ui_app.c
++msgctxt "QUICK_LABEL_DEST_TITLE"
++msgid "Destination"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_POWER"
+ msgid "Power "
+@@ -2740,15 +2775,50 @@ msgid "Zones: change them with qdmr for now"
+ msgstr "区域：暂请用 qdmr 修改"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_EMPTY_CHANNEL"
+-msgid "Empty channel"
+-msgstr "空信道"
++msgctxt "CHAN_HELP_URCALL"
++msgid "{Who: CQCQCQ, a call, REF001CL, U|CQCQCQ, call, REF001CL}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT1"
++msgid "{Your hotspot/rptr: N0CALL B|Hotspot: N0CALL B}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RPT2"
++msgid "{Its gateway: N0CALL G|Gateway: N0CALL G}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_NAC"
++msgid "{P25 access code, usually 293|NAC, usually 293}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_RAN"
++msgid "{NXDN access no., usually 1|RAN, usually 1}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_DGID"
++msgid "{Fusion group ID, 0 hears all|DG-ID, 0 = all}"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_HELP_CAN"
++msgid "{M17 access no., usually 0|CAN, usually 0}"
++msgstr ""
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HINT_OK_CHANGE_HOLD_OK_SAVE"
+ msgid "{OK change  hold OK save  Back|OK change  hold OK save}"
+ msgstr "{OK 改  长按 OK 保存  返回|OK 改  长按 OK 保存}"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_EMPTY_CHANNEL"
++msgid "Empty channel"
++msgstr "空信道"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_HINT_TUNE"
+ msgid "OK tunes to it  Back"
+@@ -4260,14 +4330,14 @@ msgid "Centered Home"
+ msgstr "主页中置"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_DARK"
+-msgid "Dark"
+-msgstr "深色"
++msgctxt "SET_VALUE_THEME_WHITE_ON_BLACK"
++msgid "{Dark (white on black)|Dark}"
++msgstr "{深色|深色}"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "SET_VALUE_THEME_LIGHT"
+-msgid "Light"
+-msgstr "浅色"
++msgctxt "SET_VALUE_THEME_BLACK_ON_WHITE"
++msgid "{Light (black on white)|Light}"
++msgstr "{浅色|浅色}"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
+@@ -4279,6 +4349,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+ msgid "Night (red)"
+ msgstr "晚间（红色）"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_OCEAN"
++msgid "{Ocean blue|Ocean}"
++msgstr "{海蓝色|海蓝}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_FOREST"
++msgid "{Forest green|Forest}"
++msgstr "{青色|青}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_AMBER"
++msgid "Amber"
++msgstr "橙黄"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_PURPLE"
++msgid "{Royal purple|Purple}"
++msgstr "{紫色|紫}"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_MOTOROLA_DAY"
++msgid "{Motorola day|Moto day}"
++msgstr "{Motorola 日间|Moto 日间}"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "VALUE_DEFAULT"
+ msgid "Default"
+@@ -4999,6 +5094,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+ msgid "0-9 open  Back"
+ msgstr "0-9 打开  返回"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_THEME_DARK"
++msgid "Dark"
++msgstr "深色"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
+ msgid "Talk permit tone: not in this build"
+@@ -6384,6 +6484,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+ msgid "Trunk"
+ msgstr "集群"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_UNLINK"
++msgid "Unlink"
++msgstr ""
++
++#: core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_ECHO"
++msgid "Echo"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_NXDN_RATE"
+ msgid "NXDN rate"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 07d3397..4067281 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1507,6 +1507,71 @@ static void quick_dest_kept(void)
+ }
+ #endif
+ 
++#if CONFIG_DSTAR
++// D-STAR URCALL for now (Quick menu): the gateway's one-letter commands (E echo, I info, U unlink) go in the last
++// column as D-STAR radios send them; anything else is a call or reflector command (REF001CL), left aligned, padded
++static char dstar_ur_edit[9];
++
++static bool dstar_ur_pack(const char *in, char out[9])
++{
++	char t[9];
++	size_t n = 0;
++	while (*in == ' ')
++		in++;
++	for (; *in && n < 8; in++)
++		t[n++] = *in >= 'a' && *in <= 'z' ? (char)(*in - 'a' + 'A') : *in;
++	while (n && t[n - 1] == ' ')
++		n--;
++	if (*in || n == 0)
++		return false;
++	for (size_t k = 0; k < n; k++)
++		if (!(t[k] == ' ' || t[k] == '/' || (t[k] >= 'A' && t[k] <= 'Z') || (t[k] >= '0' && t[k] <= '9')))
++			return false;
++	memset(out, ' ', 8);
++	out[8] = 0;
++	if (n == 1 && (t[0] == 'E' || t[0] == 'I' || t[0] == 'U'))
++		out[7] = t[0];
++	else
++		memcpy(out, t, n);
++	return true;
++}
++
++static void dstar_ur_apply(const char *ur, const char *toast)
++{
++	char packed[9], own[9];
++	if (!dstar_ur_pack(ur, packed)) {
++		ui_toast(TR(DSTAR_TOAST_UR_CHARS, "URCALL: up to 8 of A-Z, 0-9, / and space"));
++		return;
++	}
++	// the channel's own URCALL again: no temporary setting
++	ui_dstar_ur_now.ur[0] = 0;
++	ui_dstar_ur(view, own);
++	char padded[9];
++	memset(padded, ' ', 8);
++	padded[8] = 0;
++	memcpy(padded, own, strlen(own) < 8 ? strlen(own) : 8);
++	bool same = memcmp(padded, packed, 8) == 0;
++	if (!ui_svc_dstar_ur(same ? NULL : packed)) {
++		ui_toast(TR(DSTAR_TOAST_UR_NOT_HERE, "URCALL is for D-STAR channels"));
++		return;
++	}
++	if (!same) {
++		memcpy(ui_dstar_ur_now.ur, packed, sizeof packed);
++		ui_dstar_ur_now.number = view->channel_number;
++		ui_dstar_ur_now.rx_hz = view->ch.rx_hz;
++	}
++	ui_toast(toast);
++	dirty = true;
++}
++
++#if CONFIG_CHANNEL_EDIT
++static void dstar_ur_kept(void)
++{
++	dstar_ur_apply(dstar_ur_edit, TR(DSTAR_TOAST_UR_SET, "URCALL set until you change channel"));
++}
++#endif
++#endif
++
+ static void quick_change(uint8_t kind, int8_t dir)
+ {
+ 	switch (kind) {
+@@ -1832,13 +1897,39 @@ static void quick_activate(int tile)
+ 			quick_unavailable(kind);
+ 		break;
+ 	}
++#endif
++#if CONFIG_DSTAR
++	case QT_DSTAR_UR: {
++#if CONFIG_CHANNEL_EDIT
++		char cur[9];
++		ui_dstar_ur(view, cur);
++		const char *c = cur;
++		while (*c == ' ')
++			c++;
++		str_copy(dstar_ur_edit, sizeof dstar_ur_edit, c);
++		ui_menu_text_open_titled(dstar_ur_edit, 8, dstar_ur_kept, "URCALL");
++#else
++		quick_unavailable(kind);
++#endif
++		break;
++	}
++	case QT_DSTAR_CQ:
++		dstar_ur_apply("CQCQCQ", TR(DSTAR_TOAST_UR_CQ, "URCALL CQCQCQ: calling everyone"));
++		break;
++	case QT_DSTAR_UNLINK:
++		dstar_ur_apply("U", TR(DSTAR_TOAST_UR_UNLINK, "Unlink: key PTT 1 s, then press CQ"));
++		break;
++	case QT_DSTAR_ECHO:
++		dstar_ur_apply("E", TR(DSTAR_TOAST_UR_ECHO, "Echo: talk, release, hear yourself"));
++		break;
+ #endif
+ 	case QT_YSF_DEST:
+ #endif
+ #if CONFIG_YSF && CONFIG_CHANNEL_EDIT
+ 		strncpy(ui_st.air_dest, view->ysf.talk, YSF_CALLSIGN_LEN);
+ 		ui_st.air_dest[YSF_CALLSIGN_LEN] = 0;
+-		ui_menu_text_open(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept);
++		ui_menu_text_open_titled(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept,
++			TR(QUICK_LABEL_DEST_TITLE, "Destination"));
+ #endif
+ 		break;
+ 	case QT_POWER: {
+@@ -2579,7 +2670,7 @@ void ui_app_key(const input_event_t *ev)
+ 	// Key lock: only long QUICK (and PTT, MONITOR, emergency) get through
+ 	// Long * locks only from Home (principles 3): in a menu it would lock the keys mid-task, and in text entry a slow *
+ 	// is a delete. It unlocks from anywhere (auto lock can lock with a menu open)
+-	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_APRS_TO ||
++	bool typing = stack[sp].scr == SCR_TEXT || stack[sp].scr == SCR_TEXT_TITLED || stack[sp].scr == SCR_APRS_TO ||
+ 		stack[sp].scr == SCR_MESSAGE_TEXT;
+ 	bool lock_key = has_quick_key ? (ev->action == ACT_QUICK && ev->gesture == GESTURE_LONG && (sp == 0 || ui_st.locked)) :
+ 		(ev->action == ACT_BACK && ev->gesture == GESTURE_LONG && ui_st.locked);
+diff --git a/core/ui/ui_app.h b/core/ui/ui_app.h
+index 71ba1b5..c7ff68d 100644
+--- a/core/ui/ui_app.h
++++ b/core/ui/ui_app.h
+@@ -65,5 +65,7 @@ const char *ui_app_focus_label(void);
+ // The text entry screen (ui_menus.c) on a buffer, kept() called once the text is kept: the Quick menu's YSF
+ // destination
+ void ui_menu_text_open(char *target, uint8_t max, void (*kept)(void));
++// The same with the entry's own title ("URCALL", "Destination") in place of "Name"
++void ui_menu_text_open_titled(char *target, uint8_t max, void (*kept)(void), const char *title);
+ 
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 2ebb1d9..29c859d 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2263,8 +2263,12 @@ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
+ 	TEXT_PREFIXES };
+ static uint8_t text_prefix;
+ 
++// A caller's own title for the entry (ui_menu_text_open_titled), in place of the prefix's: until the next text_open
++static const char *text_own_title;
++
+ static void text_open(char *target, uint8_t max, uint8_t screen)
+ {
++	text_own_title = NULL;
+ 	text_target = target;
+ 	text_done = NULL;
+ 	text_buf = screen == SCR_MESSAGE_TEXT ? message_buffer : text_name_buf;
+@@ -2309,6 +2313,13 @@ void ui_menu_text_open(char *target, uint8_t max, void (*kept)(void))
+ 	text_open(target, max, SCR_TEXT);
+ 	text_done = kept;
+ }
++
++void ui_menu_text_open_titled(char *target, uint8_t max, void (*kept)(void), const char *title)
++{
++	text_open(target, max, SCR_TEXT_TITLED);
++	text_done = kept;
++	text_own_title = title;
++}
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void))
+@@ -2408,7 +2419,7 @@ static void text_draw(void)
+ 
+ 	gfx_clear(ui_col.bg);
+ 
+-	int y = ui_draw_top(ui_view(), &ui_st, tr(prefixes[text_prefix]), title) + 2;
++	int y = ui_draw_top(ui_view(), &ui_st, text_own_title ? text_own_title : tr(prefixes[text_prefix]), title) + 2;
+ 	// The count sits bottom right of the entry area, on a line of its own so the text never runs under it
+ 	int bottom = L->hint_y - L->small->h;
+ 	sb_init(&b, linebuf, sizeof linebuf);
+@@ -2534,6 +2545,25 @@ static const char *text_title(void)
+ }
+ 
+ #if CONFIG_CHANNEL_EDIT
++// The titled entry: "URCALL ABC" where the channel editor's says "Name ABC"
++static const char *text_titled_title(void)
++{
++	static char buf[24];
++	sbuf_t b;
++	sb_init(&b, buf, sizeof buf);
++	sb_str(&b, text_own_title ? text_own_title : "");
++	sb_chr(&b, ' ');
++	sb_str(&b, text_title());
++	return buf;
++}
++
++static const ui_scr_def_t text_titled_screen = {
++	.name = "text", .flags = SF_LIST, .prefix = TR_NONE, .title = text_titled_title,
++	.hint = TRN(TEXT_HINT_KEEP, TEXT_ALT_OPEN "Back delete  # ABC/123/abc  OK keep"
++		TEXT_ALT_NEXT "Back del  # mode  OK" TEXT_ALT_CLOSE),
++	.count = text_count, .item = text_item, .key = text_key_fn, .enter = text_enter,
++};
++
+ static const ui_scr_def_t text_screen = {
+ 	.name = "text", .flags = SF_LIST, .prefix = TRN(LABEL_NAME, "Name"), .title = text_title,
+ 	.hint = TRN(TEXT_HINT_KEEP, TEXT_ALT_OPEN "Back delete  # ABC/123/abc  OK keep"
+@@ -4680,14 +4710,51 @@ static void chinfo_select(uint16_t i, bool hold)
+ #endif
+ }
+ 
++#if CONFIG_CHANNEL_EDIT
++// The hint row explains the digital modes' routing fields while one of them has the focus (what goes in it and the
++// usual value); every other row keeps the editor's keys
++static const char *chinfo_hint(void)
++{
++	uint16_t f = ui_frame()->focus;
++	uint8_t r = f < ced_n ? ced_rows[f] : CE_COUNT;
++	const channel_t *ch = &ced_ch;
++#ifdef CONFIG_DSTAR	// a tree with the D-STAR channel editor (its rows exist whether or not the mode is built)
++	if (r == CE_URCALL)
++		return TR(CHAN_HELP_URCALL, TEXT_ALT_OPEN "Who: CQCQCQ, a call, REF001CL, U"
++			TEXT_ALT_NEXT "CQCQCQ, call, REF001CL" TEXT_ALT_CLOSE);
++	if (r == CE_RPT1)
++		return TR(CHAN_HELP_RPT1, TEXT_ALT_OPEN "Your hotspot/rptr: N0CALL B"
++			TEXT_ALT_NEXT "Hotspot: N0CALL B" TEXT_ALT_CLOSE);
++	if (r == CE_RPT2)
++		return TR(CHAN_HELP_RPT2, TEXT_ALT_OPEN "Its gateway: N0CALL G" TEXT_ALT_NEXT "Gateway: N0CALL G"
++			TEXT_ALT_CLOSE);
++#endif
++	if (r == CE_CODE) {
++		if (ced_is_p25(ch))
++			return TR(CHAN_HELP_NAC, TEXT_ALT_OPEN "P25 access code, usually 293"
++				TEXT_ALT_NEXT "NAC, usually 293" TEXT_ALT_CLOSE);
++		if (ced_is_nxdn(ch))
++			return TR(CHAN_HELP_RAN, TEXT_ALT_OPEN "NXDN access no., usually 1"
++				TEXT_ALT_NEXT "RAN, usually 1" TEXT_ALT_CLOSE);
++		if (ced_is_ysf(ch))
++			return TR(CHAN_HELP_DGID, TEXT_ALT_OPEN "Fusion group ID, 0 hears all"
++				TEXT_ALT_NEXT "DG-ID, 0 = all" TEXT_ALT_CLOSE);
++		if (ced_is_m17(ch))
++			return TR(CHAN_HELP_CAN, TEXT_ALT_OPEN "M17 access no., usually 0"
++				TEXT_ALT_NEXT "CAN, usually 0" TEXT_ALT_CLOSE);
++	}
++	return TR(HINT_OK_CHANGE_HOLD_OK_SAVE, TEXT_ALT_OPEN "OK change  hold OK save  Back"
++		TEXT_ALT_NEXT "OK change  hold OK save" TEXT_ALT_CLOSE);
++}
++#endif
++
+ static const ui_scr_def_t chinfo_screen = {
+-	.name = "channel", .flags = SF_LIST | SF_FIELD, .empty = TRN(CHAN_EMPTY_CHANNEL, "Empty channel"),
++	.name = "channel", .empty = TRN(CHAN_EMPTY_CHANNEL, "Empty channel"),
+ #if CONFIG_CHANNEL_EDIT
+-	.hint = TRN(HINT_OK_CHANGE_HOLD_OK_SAVE, TEXT_ALT_OPEN "OK change  hold OK save  Back"
+-		TEXT_ALT_NEXT "OK change  hold OK save" TEXT_ALT_CLOSE),
++	.flags = SF_LIST | SF_FIELD | SF_HINT_FN, .hint_fn = chinfo_hint,
+ 	.key = chinfo_key,
+ #else
+-	.hint = TRN(CHAN_HINT_TUNE, "OK tunes to it  Back"),
++	.flags = SF_LIST | SF_FIELD, .hint = TRN(CHAN_HINT_TUNE, "OK tunes to it  Back"),
+ #endif
+ 	.count = chinfo_count, .item = chinfo_item, .select = chinfo_select, .title = chinfo_title,
+ 	.enter = chinfo_enter,
+@@ -8536,15 +8603,18 @@ static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYL
+ static const tr_id_t n_style[] = { TRN(SET_VALUE_ACCENT_PINK, "Pink"), TRX(SET_VALUE_STYLE_CLASSIC, "RadioFoundry"),
+ 	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic") };
+ #endif
+-static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT };
++// Theme: the colors. The Pink visual style dresses Dark and High contrast (Settings > Display > Visual style)
++// The original four keep their places (a hand used to the list, the tests' key presses); the new ones follow
++static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
++				   UI_THEME_OCEAN, UI_THEME_FOREST, UI_THEME_AMBER, UI_THEME_PURPLE, UI_THEME_MOTOROLA,
++				   UI_THEME_MOTOROLA_DAY };
+ static const tr_id_t n_theme[] = {
+-#if CONFIG_UI_KAWAII
+-	TRN(SET_VALUE_ACCENT_PINK, "Pink"),
+-#else
+-	TRN(SET_VALUE_THEME_DARK, "Dark"),
+-#endif
+-	TRN(SET_VALUE_THEME_LIGHT, "Light"),
+-	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast"), TRN(SET_VALUE_THEME_NIGHT, "Night (red)") };
++	TRN(SET_VALUE_THEME_WHITE_ON_BLACK, TEXT_ALT_OPEN "Dark (white on black)" TEXT_ALT_NEXT "Dark" TEXT_ALT_CLOSE),
++	TRN(SET_VALUE_THEME_BLACK_ON_WHITE, TEXT_ALT_OPEN "Light (black on white)" TEXT_ALT_NEXT "Light" TEXT_ALT_CLOSE),
++	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast"), TRN(SET_VALUE_THEME_NIGHT, "Night (red)"),
++	TRN(SET_VALUE_THEME_OCEAN, TEXT_ALT_OPEN "Ocean blue" TEXT_ALT_NEXT "Ocean" TEXT_ALT_CLOSE), TRN(SET_VALUE_THEME_FOREST, TEXT_ALT_OPEN "Forest green" TEXT_ALT_NEXT "Forest" TEXT_ALT_CLOSE),
++	TRN(SET_VALUE_THEME_AMBER, "Amber"), TRN(SET_VALUE_THEME_PURPLE, TEXT_ALT_OPEN "Royal purple" TEXT_ALT_NEXT "Purple" TEXT_ALT_CLOSE),
++	TRX(SET_VALUE_THEME_MOTOROLA, "Motorola"), TRN(SET_VALUE_THEME_MOTOROLA_DAY, TEXT_ALT_OPEN "Motorola day" TEXT_ALT_NEXT "Moto day" TEXT_ALT_CLOSE) };
+ static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
+ 				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
+ static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
+@@ -10365,7 +10435,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if CONFIG_CHANNEL_LIST
+ 	[SCR_CHANNELS] = &chlist_screen, [SCR_CHANNEL] = &chinfo_screen,
+ #if CONFIG_CHANNEL_EDIT
+-	[SCR_TEXT] = &text_screen, [SCR_DISCARD] = &discard_screen,
++	[SCR_TEXT] = &text_screen, [SCR_TEXT_TITLED] = &text_titled_screen, [SCR_DISCARD] = &discard_screen,
+ #if CONFIG_CONTACT_EDIT
+ 	[SCR_CONTACT_EDIT] = &contact_edit_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 71bd3f4..b7b76d5 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -76,6 +76,7 @@ typedef enum {
+ #if CONFIG_DSTAR
+ 	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
+ #endif
++	SCR_TEXT_TITLED,	// the same text entry under the caller's own title (URCALL, Destination)
+ 	SCR_COUNT
+ } ui_scr_t;
+ 
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index ad9c33a..3d7357c 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -11,6 +11,9 @@
+ #include "i18n.h"
+ #include "ui_nav.h"
+ #include "ui_svc.h"
++#if CONFIG_DSTAR
++#include "dstar/dstar_codeplug.h"
++#endif
+ #include "cjk_font.h"	// CJK_FONT_H: the line height a CJK language needs (CONFIG_LANG_ZH)
+ #include "config.h"
+ #include "radio/radio_am.h"
+@@ -72,9 +75,12 @@ void ui_home_name_first_set(bool on)
+ 	home_name_first = on;
+ }
+ 
++// The Pink style dresses the Dark and High contrast themes. Light stays black on white, Night red, and the colored
++// themes keep their own colors and the standard layout
+ static bool kawaii(void)
+ {
+-	return ui_theme != UI_THEME_NIGHT && ui_style == UI_STYLE_PINK && ui_style_available();
++	return (ui_theme == UI_THEME_DARK || ui_theme == UI_THEME_HIGH_CONTRAST) && ui_style == UI_STYLE_PINK &&
++	       ui_style_available();
+ }
+ 
+ static bool centered_home(void)
+@@ -186,10 +192,15 @@ static const color_t acc[UI_ACCENT_COUNT] = {
+ // The red is lighter and pinker than TX's (the TX pill also says TX); there is no green, which would hide the RX
+ // pill. Default keeps the theme's blue focus; its filled strip is light gray (white in high contrast). Built without CONFIG_UI_COLOR (radios
+ // with only a monochrome screen) the theme's own colors stay
++// A colored theme's signature under the Default highlight: the filled strip, its text and warnings, the focus and its
++// text, Home's channel number (theme_set fills it in for UI_THEME_OCEAN and after)
++static struct { color_t strip_bg, strip_fg, strip_warn, focus, focus_fg, chnum; } theme_sig;
++
+ static void accent_apply(void)
+ {
+ 	ui_col.focus_fg = ui_col.fg;
+ 	ui_col.chnum = ui_col.dim;
++	ui_col.strip_fg = ui_col.pill_dark_fg;
+ 	if (!CONFIG_UI_COLOR)
+ 		return;
+ 	if (ui_theme == UI_THEME_NIGHT) {
+@@ -215,10 +226,18 @@ static void accent_apply(void)
+ 		c = RGB565(255, 255, 255);	// high contrast has no gray: its default strip is white
+ 	ui_col.strip_bg = c;
+ 	ui_col.strip_warn = warn[a];
++	if (a == UI_ACCENT_DEFAULT && ui_theme >= UI_THEME_OCEAN) {
++		ui_col.strip_bg = theme_sig.strip_bg;
++		ui_col.strip_fg = theme_sig.strip_fg;
++		ui_col.strip_warn = theme_sig.strip_warn;
++		ui_col.focus = theme_sig.focus;
++		ui_col.focus_fg = theme_sig.focus_fg;
++		ui_col.chnum = theme_sig.chnum;
++	}
+ 	if (a != UI_ACCENT_DEFAULT) {
+ 		ui_col.focus = c;
+ 		ui_col.focus_fg = RGB565(0, 0, 0);
+-		ui_col.chnum = ui_theme == 1 ? ui_col.fg : c;	// light shades don't read as digits on white
++		ui_col.chnum = !ui_theme_dark() ? ui_col.fg : c;	// light shades don't read as digits on white
+ 	}
+ #if CONFIG_UI_KAWAII
+ 	if (kawaii() && ui_theme != 2 && (a == UI_ACCENT_DEFAULT || a == UI_ACCENT_PINK)) {
+@@ -230,6 +249,134 @@ static void accent_apply(void)
+ #endif
+ }
+ 
++// The colored themes. Each keeps the meaning colors apart (TX red, RX green, warnings amber; every one with its word,
++// P5) and at most 13 colors of its own, so a screen stays inside the 16-entry palette of a 4 bpp panel. Text on
++// the background and on the focus is at least 7:1, dim text at least 4.5:1, after RGB565 rounding
++// (tests/host/uiThemeTest.c checks this for every theme)
++static void theme_colors(uint8_t theme)
++{
++	switch (theme) {
++	case UI_THEME_OCEAN:
++		ui_col.bg = RGB565(8, 24, 44);
++		ui_col.fg = RGB565(255, 255, 255);
++		ui_col.dim = RGB565(160, 184, 208);
++		ui_col.line = RGB565(40, 72, 104);
++		ui_col.tx = RGB565(255, 88, 88);
++		ui_col.rx = RGB565(48, 208, 144);
++		ui_col.warn = RGB565(250, 192, 40);
++		ui_col.idle = RGB565(72, 104, 136);
++		ui_col.hint_bg = RGB565(16, 40, 64);
++		ui_col.priv = RGB565(128, 208, 248);
++		theme_sig.strip_bg = RGB565(56, 184, 248);
++		theme_sig.strip_fg = RGB565(0, 0, 0);
++		theme_sig.strip_warn = RGB565(96, 40, 0);
++		theme_sig.focus = RGB565(0, 96, 160);
++		theme_sig.focus_fg = RGB565(255, 255, 255);
++		theme_sig.chnum = RGB565(128, 208, 248);
++		break;
++	case UI_THEME_FOREST:
++		ui_col.bg = RGB565(8, 26, 16);
++		ui_col.fg = RGB565(255, 255, 255);
++		ui_col.dim = RGB565(160, 196, 176);
++		ui_col.line = RGB565(40, 88, 64);
++		ui_col.tx = RGB565(255, 88, 88);
++		ui_col.rx = RGB565(72, 224, 128);
++		ui_col.warn = RGB565(248, 200, 24);
++		ui_col.idle = RGB565(72, 120, 96);
++		ui_col.hint_bg = RGB565(16, 40, 28);
++		ui_col.priv = RGB565(96, 224, 248);
++		theme_sig.strip_bg = RGB565(136, 232, 168);
++		theme_sig.strip_fg = RGB565(0, 0, 0);
++		theme_sig.strip_warn = RGB565(112, 48, 0);
++		theme_sig.focus = RGB565(16, 112, 56);
++		theme_sig.focus_fg = RGB565(255, 255, 255);
++		theme_sig.chnum = RGB565(136, 232, 168);
++		break;
++	case UI_THEME_AMBER:
++		ui_col.bg = RGB565(0, 0, 0);
++		ui_col.fg = RGB565(255, 176, 0);
++		ui_col.dim = RGB565(200, 136, 0);
++		ui_col.line = RGB565(96, 64, 0);
++		ui_col.tx = RGB565(255, 64, 48);
++		ui_col.rx = RGB565(160, 232, 64);
++		ui_col.warn = RGB565(255, 224, 96);
++		ui_col.idle = RGB565(120, 80, 0);
++		ui_col.hint_bg = RGB565(32, 20, 0);
++		ui_col.priv = RGB565(255, 208, 128);
++		theme_sig.strip_bg = RGB565(255, 176, 0);
++		theme_sig.strip_fg = RGB565(0, 0, 0);
++		theme_sig.strip_warn = RGB565(96, 0, 0);
++		theme_sig.focus = RGB565(255, 176, 0);
++		theme_sig.focus_fg = RGB565(0, 0, 0);
++		theme_sig.chnum = RGB565(255, 208, 96);
++		break;
++	case UI_THEME_PURPLE:
++		ui_col.bg = RGB565(24, 16, 48);
++		ui_col.fg = RGB565(255, 255, 255);
++		ui_col.dim = RGB565(192, 176, 232);
++		ui_col.line = RGB565(64, 48, 112);
++		ui_col.tx = RGB565(255, 88, 112);
++		ui_col.rx = RGB565(56, 216, 152);
++		ui_col.warn = RGB565(250, 192, 40);
++		ui_col.idle = RGB565(96, 80, 144);
++		ui_col.hint_bg = RGB565(36, 24, 68);
++		ui_col.priv = RGB565(152, 200, 255);
++		theme_sig.strip_bg = RGB565(200, 184, 255);
++		theme_sig.strip_fg = RGB565(0, 0, 0);
++		theme_sig.strip_warn = RGB565(112, 40, 0);
++		theme_sig.focus = RGB565(112, 56, 216);
++		theme_sig.focus_fg = RGB565(255, 255, 255);
++		theme_sig.chnum = RGB565(200, 184, 255);
++		break;
++	case UI_THEME_MOTOROLA_DAY:
++		ui_col.bg = RGB565(255, 255, 255);
++		ui_col.fg = RGB565(0, 0, 0);
++		ui_col.dim = RGB565(80, 88, 96);
++		ui_col.line = RGB565(176, 184, 192);
++		ui_col.tx = RGB565(200, 16, 16);
++		ui_col.rx = RGB565(0, 128, 48);
++		ui_col.warn = RGB565(176, 96, 0);
++		ui_col.idle = RGB565(112, 120, 128);
++		ui_col.hint_bg = RGB565(224, 228, 232);
++		ui_col.priv = RGB565(0, 80, 176);
++		theme_sig.strip_bg = RGB565(24, 40, 72);
++		theme_sig.strip_fg = RGB565(255, 255, 255);
++		theme_sig.strip_warn = RGB565(255, 200, 64);
++		theme_sig.focus = RGB565(0, 88, 176);
++		theme_sig.focus_fg = RGB565(255, 255, 255);
++		theme_sig.chnum = RGB565(0, 88, 176);
++		break;
++	default:	// UI_THEME_MOTOROLA
++		ui_col.bg = RGB565(0, 0, 0);
++		ui_col.fg = RGB565(255, 255, 255);
++		ui_col.dim = RGB565(184, 184, 184);
++		ui_col.line = RGB565(72, 72, 72);
++		ui_col.tx = RGB565(232, 48, 48);
++		ui_col.rx = RGB565(64, 176, 80);
++		ui_col.warn = RGB565(255, 184, 0);
++		ui_col.idle = RGB565(96, 96, 96);
++		ui_col.hint_bg = RGB565(40, 40, 40);
++		ui_col.priv = RGB565(96, 168, 255);
++		theme_sig.strip_bg = RGB565(48, 48, 48);
++		theme_sig.strip_fg = RGB565(255, 255, 255);
++		theme_sig.strip_warn = RGB565(255, 184, 0);
++		theme_sig.focus = RGB565(0, 104, 200);
++		theme_sig.focus_fg = RGB565(255, 255, 255);
++		theme_sig.chnum = RGB565(96, 168, 255);
++		break;
++	}
++}
++
++bool ui_theme_dark(void)
++{
++	return !(ui_theme == UI_THEME_LIGHT || ui_theme == UI_THEME_MOTOROLA_DAY);
++}
++
++bool ui_theme_softkeys(void)
++{
++	return CONFIG_UI_COLOR && gfx_bpp() != 1 && (ui_theme == UI_THEME_MOTOROLA || ui_theme == UI_THEME_MOTOROLA_DAY);
++}
++
+ void ui_theme_set(uint8_t theme)
+ {
+ 	if (!CONFIG_UI_COLOR || theme >= UI_THEME_COUNT)
+@@ -262,6 +409,8 @@ void ui_theme_set(uint8_t theme)
+ 		ui_col.focus = RGB565(0, 0, 255);
+ 		ui_col.hint_bg = RGB565(0, 0, 0);
+ 		ui_col.priv = RGB565(0, 255, 255);
++	} else if (theme >= UI_THEME_OCEAN) {
++		theme_colors(theme);
+ 	} else {
+ 		ui_col.bg = RGB565(0, 0, 0);
+ 		ui_col.fg = RGB565(255, 255, 255);
+@@ -694,7 +843,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 	// A filled strip (Settings > Display) draws on its own background in black, warnings in a dark shade that reads on
+ 	// it (accent_apply); the idle pill turns inverse on it, RX / TX / NO TX keep their colors and words (P5)
+ 	bool filled = CONFIG_UI_COLOR && ui_strip_fill && gfx_bpp() != 1;
+-	color_t sbg = filled ? ui_col.strip_bg : ui_col.bg, sfg = filled ? ui_col.pill_dark_fg : ui_col.fg;
++	color_t sbg = filled ? ui_col.strip_bg : ui_col.bg, sfg = filled ? ui_col.strip_fg : ui_col.fg;
+ 	color_t swarn = filled ? ui_col.strip_warn : ui_col.warn;
+ 	if (filled && st == RS_IDLE) {
+ 		pbg = sfg;
+@@ -1037,6 +1186,80 @@ static const char *key_names(const char *text, char *out, size_t cap, bool hint)
+ // ("Back", "Back keeps", ...) is pinned to the right edge, under the key, and the others run from the left. A hint may
+ // hold text alternates (font.h): the longest form that fits is used. A toast is centered; one too long for the row
+ // takes a second line above it, so it is never shortened
++// The hint row as soft keys (the Motorola themes): each group of the hint ("OK Menu", "* Quick", the right side's
++// "Back") in a box of its own, the row split evenly, as a Motorola radio labels the keys under its screen. The groups
++// are the hint's own, so nothing a key does is renamed. False: more groups than boxes fit, the caller draws the plain row
++static bool softkeys(const font_t *f, char *left, const char *right, char *fit, size_t fit_len)
++{
++	enum { KEYS_MAX = 4 };
++	const char *key[KEYS_MAX];
++	int n = right[0] ? 1 : 0;
++	// count first: the plain row still needs left whole when the boxes don't fit
++	for (const char *p = left; *p;) {
++		while (*p == ' ')
++			p++;
++		if (!*p)
++			break;
++		n++;
++		const char *gap = strstr(p, "  ");
++		if (gap == NULL)
++			break;
++		p = gap + 2;
++	}
++	if (n > KEYS_MAX || (n && gfx_width() / n < f->w * 4))
++		return false;
++	// every label whole in its box, or the plain row (a cut key name helps nobody)
++	if (n) {
++		int cw = gfx_width() / n;
++		if (right[0] && gfx_text_width(f, right) > cw - 6)
++			return false;
++		for (const char *p = left; *p;) {
++			while (*p == ' ')
++				p++;
++			if (!*p)
++				break;
++			const char *gap = strstr(p, "  ");
++			size_t len = gap ? (size_t)(gap - p) : strlen(p);
++			char one[32];
++			if (len >= sizeof one)
++				return false;
++			memcpy(one, p, len);
++			one[len] = 0;
++			if (gfx_text_width(f, one) > cw - 6)
++				return false;
++			if (gap == NULL)
++				break;
++			p = gap + 2;
++		}
++	}
++	n = 0;
++	for (char *p = left; *p && n < KEYS_MAX;) {
++		while (*p == ' ')
++			p++;
++		if (!*p)
++			break;
++		key[n++] = p;
++		char *gap = strstr(p, "  ");
++		if (gap == NULL)
++			break;
++		*gap = 0;
++		p = gap + 2;
++	}
++	if (right[0] && n < KEYS_MAX)
++		key[n++] = right;
++	if (n == 0)
++		return true;
++	int w = gfx_width(), y = ui_layout.hint_y, h = gfx_height() - y, cw = w / n;
++	for (int i = 0; i < n; i++) {
++		int x = i * cw + 1, bw = (i == n - 1 ? w - i * cw : cw) - 2;
++		gfx_round_fill(x, y + 1, bw, h - 2, ui_col.line);
++		gfx_round_fill(x + 1, y + 2, bw - 2, h - 4, ui_col.hint_bg);
++		gfx_text_fit(f, key[i], bw - 4, fit, fit_len);
++		gfx_text(f, x + (bw - gfx_text_width(f, fit)) / 2, y + (h - f->h) / 2, fit, ui_col.fg);
++	}
++	return true;
++}
++
+ void ui_draw_hint(const char *text, bool toast)
+ {
+ #if CONFIG_VOLUME_BAR
+@@ -1115,6 +1338,8 @@ void ui_draw_hint(const char *text, bool toast)
+ 		*cut = 0;
+ 		lw = gfx_text_width(f, left);
+ 	}
++	if (ui_theme_softkeys() && softkeys(f, left, right, fit, sizeof fit))
++		return;
+ 	int margin = lw + (rw && lw ? f->w : 0) + rw <= w - 2 ? 1 : 0;
+ 	if (rw > w - 2 * margin)
+ 		rw = w - 2 * margin;
+@@ -4175,7 +4400,7 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+ 	color_t fg = ui_col.fg, dim = ui_col.dim, chnum = ui_col.chnum;
+ 	color_t c = acc[a];
+ 	// Light and Pink are light backgrounds. A darker tint keeps the chosen hue legible on both.
+-	if (ui_theme == 1 || (kawaii() && ui_theme != 2))
++	if (!ui_theme_dark() || (kawaii() && ui_theme != 2))
+ 		c = RGB565((c >> 11) * 8u * 5u / 12u,
+ 			   ((c >> 5) & 63u) * 4u * 5u / 12u, (c & 31u) * 8u * 5u / 12u);
+ 	ui_col.fg = ui_col.dim = ui_col.chnum = c;
+@@ -5701,6 +5926,31 @@ int32_t ui_vfo_aes_id(const radio_view_t *v)
+ 	}
+ }
+ 
++#if CONFIG_DSTAR
++ui_dstar_ur_t ui_dstar_ur_now;
++
++bool ui_dstar_ur_temp(const radio_view_t *v)
++{
++	return ui_dstar_ur_now.ur[0] && v->ch.mode == RADIO_MODE_DSTAR && ui_dstar_ur_now.number == v->channel_number &&
++	       ui_dstar_ur_now.rx_hz == v->ch.rx_hz;
++}
++
++void ui_dstar_ur(const radio_view_t *v, char out[9])
++{
++	if (ui_dstar_ur_temp(v)) {
++		memcpy(out, ui_dstar_ur_now.ur, 9);
++		return;
++	}
++	str_copy(out, 9, "CQCQCQ");
++	if (v->channel_number) {
++		dstar_route_t route;
++		dstar_channel_read(v->channel_number, &v->ch, &route);
++		if (route.call[DSTAR_UR][0])
++			str_copy(out, 9, route.call[DSTAR_UR]);
++	}
++}
++#endif
++
+ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ {
+ 	static const uint8_t fm[UI_QUICK_TILES] = {
+@@ -5721,6 +5971,20 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 		return QT_TALKAROUND;
+ 	if (!v->vfo && pos == 3)
+ 		return QT_TO_VFO;	// a channel's tile 4 copies it to the VFO; the VFO's stays Mode
++#if CONFIG_DSTAR
++	// D-STAR: routing on the spot in place of FM's Squelch, Tone, Width and Bright (all still in the channel and
++	// Settings): who PTT calls, back to CQ, and the gateway's unlink and echo commands
++	if (v->ch.mode == RADIO_MODE_DSTAR) {
++		if (pos == 1)
++			return QT_DSTAR_UR;
++		if (pos == 2)
++			return QT_DSTAR_CQ;
++		if (pos == 7)
++			return QT_DSTAR_UNLINK;
++		if (pos == 8)
++			return QT_DSTAR_ECHO;
++	}
++#endif
+ #if CONFIG_AIR_AES
+ 	if (v->vfo && ((pos == 2 && (v->ch.mode == RADIO_MODE_P25 || v->ch.mode == RADIO_MODE_NXDN)) ||
+ 		       (pos == 4 && CONFIG_DMR_PRIVACY && v->ch.mode == RADIO_MODE_DMR)))
+@@ -5787,6 +6051,10 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
+ 		[QT_YSF_WX] = TRX(QUICK_LABEL_YSF_WX, "WX"),
+ 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
++		[QT_DSTAR_UR] = TRX(QUICK_LABEL_URCALL, TEXT_ALT_OPEN "URCALL" TEXT_ALT_NEXT "UR" TEXT_ALT_CLOSE),
++		[QT_DSTAR_CQ] = TRX(QUICK_LABEL_CQ, "CQ"),
++		[QT_DSTAR_UNLINK] = TRN(QUICK_LABEL_UNLINK, "Unlink"),
++		[QT_DSTAR_ECHO] = TRN(QUICK_LABEL_ECHO, "Echo"),
+ 	};
+ 	uint8_t kind = ui_quick_kind(tile, v);
+ 	bool editing = s->quick_edit && s->quick_focus == tile;
+@@ -5804,6 +6072,28 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 	}
+ 	sb_init(&b, value, value_len);
+ 	switch (kind) {
++#if CONFIG_DSTAR
++	case QT_DSTAR_UR: {
++		char ur[9];
++		ui_dstar_ur(v, ur);
++		if (ui_dstar_ur_temp(v))
++			sb_str(&b, GLYPH_DOT);
++		const char *u = ur;
++		while (*u == ' ')
++			u++;	// "       U" shows as U
++		sb_str(&b, u);
++		return !v->hotspot;
++	}
++	case QT_DSTAR_CQ:
++		sb_str(&b, "CQCQCQ");
++		return !v->hotspot;
++	case QT_DSTAR_UNLINK:
++		sb_chr(&b, 'U');
++		return !v->hotspot;
++	case QT_DSTAR_ECHO:
++		sb_chr(&b, 'E');
++		return !v->hotspot;
++#endif
+ 	case QT_POWER:
+ 		if (v->power != channel_power(v))
+ 			sb_str(&b, GLYPH_DOT);
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index eee10e2..1b33a04 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -177,7 +177,21 @@ enum {
+ 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
+ 	QT_TALKAROUND,
+ 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
++	QT_DSTAR_UR,		// D-STAR: URCALL for now, typed (tile 2): a call, a reflector command (REF001CL) or E / I / U
++	QT_DSTAR_CQ,		// D-STAR: URCALL back to CQCQCQ (tile 3)
++	QT_DSTAR_UNLINK,	// D-STAR: URCALL "U", unlink the gateway's reflector (tile 8)
++	QT_DSTAR_ECHO,		// D-STAR: URCALL "E", the gateway's echo test (tile 9)
+ };
++// D-STAR URCALL for now (the Quick menu's UR, CQ, Unlink and Echo tiles): what the UI set, for which channel. Empty:
++// the channel's own. ui_dstar_ur() gives the URCALL PTT sends on the channel or VFO on view, 8 characters and a NUL
++typedef struct {
++	char ur[9];
++	uint16_t number;
++	uint32_t rx_hz;
++} ui_dstar_ur_t;
++extern ui_dstar_ur_t ui_dstar_ur_now;
++bool ui_dstar_ur_temp(const radio_view_t *v);
++void ui_dstar_ur(const radio_view_t *v, char out[9]);
+ // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
+ uint8_t ui_quick_kind(int pos, const radio_view_t *v);
+ const char *ui_vfo_mode_name(uint8_t mode, uint8_t variant);
+@@ -210,14 +224,18 @@ typedef struct {
+ 	color_t bg, fg, dim, line, tx, rx, warn, idle, pill_fg, pill_dark_fg, focus, hint_bg, priv;
+ 	color_t focus_fg;		// text on the focus highlight
+ 	color_t chnum;			// Home's channel number
+-	color_t strip_bg;		// the filled status strip's background (its text is pill_dark_fg)
++	color_t strip_bg;		// the filled status strip's background
+ 	color_t strip_warn;		// warnings on it
++	color_t strip_fg;		// text and icons on it: pill_dark_fg, or white on a theme's dark strip
+ } ui_colors_t;
+ extern ui_colors_t ui_col;
+-// Color theme on color displays (Settings > Display): 0 dark, 1 light, 2 high contrast. After ui_layout_init
+-enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_COUNT };
++// The theme numbers (UI_THEME_*) are in ui_svc.h, beside the highlight colors. After ui_layout_init
+ void ui_theme_set(uint8_t theme);
+ uint8_t ui_theme_get(void);
++// The theme is dark (a light text on a dark background): what a drawing in the theme's own colors can assume
++bool ui_theme_dark(void);
++// The hint row is drawn as soft key boxes (the Motorola themes)
++bool ui_theme_softkeys(void);
+ #if CONFIG_UI_KAWAII
+ bool ui_style_available(void);
+ void ui_visual_style_set(uint8_t style);
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 3fab2c4..5fb394a 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -105,6 +105,9 @@ bool ui_svc_air_target(uint32_t id);
+ // The NXDN VFO's trunking (RADIO_NXDN_TRUNK_*); false: not an NXDN VFO, or not in this build
+ bool ui_svc_nxdn_trunk(uint8_t mode);
+ bool ui_svc_ysf_destination(const char *dest);
++// D-STAR URCALL for now on the channel or VFO in use (8 characters, padded; NULL: the channel's own again). False:
++// not a D-STAR channel, or not in this build
++bool ui_svc_dstar_ur(const char *ur);
+ bool ui_svc_ysf_dt(uint8_t dt);
+ #if CONFIG_YSF
+ void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
+@@ -518,6 +521,26 @@ enum {
+ 	UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL, UI_ACCENT_BLUE,
+ 	UI_ACCENT_PURPLE, UI_ACCENT_PINK, UI_ACCENT_COUNT
+ };
++
++// Color theme on color displays (Settings > Display). The first four are the original ones (their numbers are stored
++// in settings_t.theme's two bits); the others are stored in settings_t.ui_theme_ext. Each colored theme has its own
++// filled status strip and focus color under the Default highlight; another highlight color still overrides both.
++// The Motorola themes draw the hint row as soft key boxes.
++enum {
++	UI_THEME_DARK,		// white on black
++	UI_THEME_LIGHT,		// black on white
++	UI_THEME_HIGH_CONTRAST,
++	UI_THEME_NIGHT,		// red on black
++	UI_THEME_OCEAN,		// white on deep navy, sky blue strip
++	UI_THEME_FOREST,	// white on deep green, mint strip
++	UI_THEME_AMBER,		// amber on black, a classic amber display
++	UI_THEME_PURPLE,	// white on deep violet, lavender strip
++	UI_THEME_MOTOROLA,	// APX style: white on black, dark gray strip, Motorola blue focus, soft keys
++	UI_THEME_MOTOROLA_DAY,	// XPR style: black on white, navy strip, Motorola blue focus, soft keys
++	UI_THEME_COUNT
++};
++// The themes stored in settings_t.theme's two bits; the rest go in its extension byte
++#define UI_THEME_LEGACY_COUNT	4u
+ int32_t ui_svc_setting_get(uint8_t id);
+ bool ui_svc_setting_set(uint8_t id, int32_t value);
+ // The RAM table behind the stub (defaults until set): for the settings no package stores
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 8ec8f94..cb783c4 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -40,6 +40,9 @@
+ #if CONFIG_P25
+ #include "radio/radio_p25.h"
+ #endif
++#if CONFIG_DSTAR
++#include "dstar/radio_dstar.h"
++#endif
+ 
+ 
+ #if CONFIG_DMR
+@@ -280,6 +283,20 @@ bool ui_svc_nxdn_trunk(uint8_t mode)
+ #endif
+ }
+ 
++bool ui_svc_dstar_ur(const char *ur)
++{
++#if CONFIG_DSTAR
++	radio_get_view(&ui_svc_view);
++	if (ui_svc_view.hotspot || ui_svc_view.ch.mode != RADIO_MODE_DSTAR)
++		return false;
++	radio_dstar_ur_set(ui_svc_view.channel_number, ui_svc_view.ch.rx_hz, ur);
++	return true;
++#else
++	(void)ur;
++	return false;
++#endif
++}
++
+ bool ui_svc_ysf_destination(const char *dest)
+ {
+ #if CONFIG_YSF
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index be93904..7acbd04 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -325,9 +325,11 @@ int32_t ui_svc_setting_get(uint8_t id)
+ 	case UI_SET_HOME_TEXT_COLOR:
+ 		settings_read(&st);
+ 		return st.home_text_color < UI_ACCENT_COUNT ? st.home_text_color : UI_ACCENT_DEFAULT;
+-	case UI_SET_THEME:
++	case UI_SET_THEME: {
+ 		settings_read(&st);
+-		return settings_theme(&st);
++		uint8_t th = settings_theme(&st);
++		return th < UI_THEME_COUNT ? th : UI_THEME_DARK;
++	}
+ 	case UI_SET_ACCENT:
+ 		settings_read(&st);
+ 		return st.accent & SETTINGS_ACCENT_COLOR;
+@@ -612,7 +614,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 	case UI_SET_AUTO_OFF_MIN:
+ 		st = settings_begin();
+ 		if (id == UI_SET_THEME) {
+-			st->theme = (uint8_t)((st->theme & ~SETTINGS_SMALL_MASK) | clamp16(value, 0, 3));
++			settings_set_theme(st, (uint8_t)clamp16(value, 0, UI_THEME_COUNT - 1));
+ 		} else if (id == UI_SET_ACCENT) {
+ 			st->accent = (uint8_t)((st->accent & ~SETTINGS_ACCENT_COLOR) |
+ 					       clamp16(value, 0, SETTINGS_ACCENT_COLOR));
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 686022e..fc0583e 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -52,6 +52,15 @@ WEAK bool ui_svc_air_code(uint32_t code) { (void)code; return false; }
+ WEAK bool ui_svc_air_target(uint32_t id) { (void)id; return false; }
+ WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
+ WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
++WEAK bool ui_svc_dstar_ur(const char *ur)
++{
++	(void)ur;
++#if defined(CONFIG_DSTAR) && CONFIG_DSTAR
++	return true;
++#else
++	return false;
++#endif
++}
+ #if CONFIG_YSF
+ WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = (radio_ysf_wx_view_t){0}; }
+ #endif
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index d85da9f..cf341d3 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -884,6 +884,12 @@ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+ check-classic-ui: uiFlowTestClassic
+ 	./uiFlowTestClassic --classic
+ 
++# The color themes: contrast of every theme's text, its palette budget and its storage (DM-32UV look: Pink style
++# compiled in, the anti-aliased and big fonts)
++TESTS += uiThemeTest
++uiThemeTest: uiThemeTest.c $(UIDEPS)
++	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiThemeTest.c $(UIAPP) -lz -lm
++
+ uiFlowTest: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+ 
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 08db0c2..f2248b0 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -60,7 +60,8 @@
+ //   contacts:<n>        the same up to contact n (a list just past 128 at 220)
+ //   channels:full       every channel number past the 40 holds one ("Far 41" ...), but every third: a list past 128
+ //   color:<name>        the highlight color (sim_color_find); strip:on|off  the filled status bar (Settings > Display)
+-//   theme:<name>        the color theme (sim_theme_find: dark, light, high_contrast)
++//   theme:<name>        the color theme (sim_theme_find: dark, light, high_contrast, ...)
++//   style:<n>           the visual style, UI_STYLE_* (CONFIG_UI_KAWAII builds)
+ //   splash              draw the boot screen (put it last: nothing redraws over it)
+ //   splash:loader       the same splash as the stub entry draws it, while the flashing tools have the radio
+ //   shot:<name>         save the screen (sim_set_shot_dir)
+@@ -4252,6 +4253,16 @@ static bool run_token(char *t, char *err, size_t len)
+ 		advance(1100);
+ 		return true;
+ 	}
++#if CONFIG_UI_KAWAII
++	if (strcmp(t, "style") == 0 && arg != NULL) {
++		// the visual style (Settings > Display > Visual style): its number, UI_STYLE_*
++		int v = atoi(arg);
++		ui_svc_setting_set(UI_SET_CLASSIC_STYLE, v);
++		ui_apply_setting(UI_SET_CLASSIC_STYLE, v);
++		advance(200);
++		return true;
++	}
++#endif
+ 	if ((strcmp(t, "color") == 0 || strcmp(t, "strip") == 0 || strcmp(t, "theme") == 0) && arg != NULL) {
+ 		bool color = t[0] == 'c', theme = t[0] == 't';
+ 		int v = color ? sim_color_find(arg) : theme ? sim_theme_find(arg) :
+@@ -4430,7 +4441,8 @@ static bool run_token(char *t, char *err, size_t len)
+ 	return press(t, false, err, len);
+ }
+ 
+-const char *const sim_themes[SIM_THEME_COUNT] = { "dark", "light", "high_contrast", "night" };	// ui_theme_set's order
++const char *const sim_themes[SIM_THEME_COUNT] = { "dark", "light", "high_contrast", "night", "ocean", "forest", "amber",
++	"purple", "motorola", "motorola_day" };	// ui_theme_set's order
+ 
+ int sim_theme_find(const char *name)
+ {
+diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
+index cf79a8b..a3e5c46 100644
+--- a/tests/host/sim/ui_sim.h
++++ b/tests/host/sim/ui_sim.h
+@@ -50,7 +50,7 @@ void sim_enable_crc_diag(void);
+ bool sim_run(const char *script, char *err, size_t err_len);
+ // Color themes (Settings > Display), as ui_theme_set numbers them: "dark", "light", "high_contrast"; theme: in a
+ // script. sim_theme_find: the number, or -1
+-#define SIM_THEME_COUNT	4
++#define SIM_THEME_COUNT	10
+ extern const char *const sim_themes[SIM_THEME_COUNT];
+ int sim_theme_find(const char *name);
+ // A highlight color by its gallery name (red, light_blue, ...; color: in a script): UI_ACCENT_*, or -1
+diff --git a/tests/host/uiThemeTest.c b/tests/host/uiThemeTest.c
+new file mode 100644
+index 0000000..91bc369
+--- /dev/null
++++ b/tests/host/uiThemeTest.c
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 Collin Holdsworth K0NNK
++// The color themes (Settings > Display > Theme): every theme's text reads on its background, its focus and its filled
++// strip (WCAG contrast after RGB565 rounding), a theme fits the 16-entry palette of a 4 bpp panel, the original four
++// keep their stored numbers, and a theme past them survives a save and a reload (settings_t.ui_theme_ext).
++#include <stdio.h>
++#include <math.h>
++#include <string.h>
++#include "sim/ui_sim.h"
++#include "ui/gfx.h"
++#include "ui/ui_screens.h"
++#include "ui/ui_svc.h"
++#include "ui/ui_app.h"
++#include "settings/settings.h"
++
++static int fails, checks;
++
++static double lin(double c)
++{
++	c /= 255.0;
++	return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
++}
++
++static double lum(color_t c)
++{
++	double r = ((c >> 11) & 31) * 255.0 / 31, g = ((c >> 5) & 63) * 255.0 / 63, b = (c & 31) * 255.0 / 31;
++	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
++}
++
++static double contrast(color_t a, color_t b)
++{
++	double la = lum(a), lb = lum(b);
++	return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
++}
++
++static void need(int th, const char *what, color_t a, color_t b, double min)
++{
++	double c = contrast(a, b);
++	checks++;
++	if (c < min) {
++		printf("FAIL theme %d: %s contrast %.2f < %.1f\n", th, what, c, min);
++		fails++;
++	}
++}
++
++int main(void)
++{
++	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
++	for (int th = 0; th < UI_THEME_COUNT; th++) {
++		ui_accent_set(UI_ACCENT_DEFAULT);
++		ui_theme_set((uint8_t)th);
++		checks++;
++		if (ui_theme_get() != th) {
++			printf("FAIL theme %d not taken\n", th);
++			fails++;
++		}
++		const ui_colors_t *c = &ui_col;
++		if (th == UI_THEME_NIGHT)
++			continue;	// red on black by design: the old palette, unchanged
++		need(th, "text on background", c->fg, c->bg, 7.0);
++		need(th, "dim text on background", c->dim, c->bg, 4.5);
++		need(th, "hint text on hint row", th >= UI_THEME_MOTOROLA ? c->fg : c->dim, c->hint_bg, 4.5);
++		need(th, "focus text on focus", c->focus_fg, c->focus, 4.5);
++		need(th, "strip text on filled strip", c->strip_fg, c->strip_bg, 4.5);
++		need(th, "warning on filled strip", c->strip_warn, c->strip_bg, 3.0);
++		need(th, "TX pill word", c->pill_fg, c->tx, th >= UI_THEME_OCEAN ? 3.0 : 2.5);
++		// the theme's own colors fit a 4 bpp palette with room for a screen's extras
++		color_t own[] = { c->bg, c->fg, c->dim, c->line, c->tx, c->rx, c->warn, c->idle, c->pill_fg, c->pill_dark_fg,
++				  c->focus, c->hint_bg, c->priv, c->focus_fg, c->chnum, c->strip_bg, c->strip_warn, c->strip_fg };
++		int distinct = 0;
++		for (size_t i = 0; i < sizeof own / sizeof own[0]; i++) {
++			bool seen = false;
++			for (size_t j = 0; j < i; j++)
++				seen |= own[j] == own[i];
++			distinct += !seen;
++		}
++		checks++;
++		if (distinct > 14) {
++			printf("FAIL theme %d: %d colors, more than 14 of the 16\n", th, distinct);
++			fails++;
++		}
++	}
++	// storage: the original four in the two bits, the rest in the extension; the crash contact bits survive
++	for (int th = 0; th < UI_THEME_COUNT; th++) {
++		settings_t st;
++		memset(&st, 0, sizeof st);
++		settings_set_crash_contact(&st, 777);
++		settings_set_theme(&st, (uint8_t)th);
++		checks += 3;
++		if (settings_theme(&st) != th || settings_crash_contact(&st) != 777) {
++			printf("FAIL storage of theme %d\n", th);
++			fails++;
++		}
++		if ((th < (int)UI_THEME_LEGACY_COUNT) != (st.ui_theme_ext == 0)) {
++			printf("FAIL theme %d extension byte %u\n", th, st.ui_theme_ext);
++			fails++;
++		}
++		// older firmware reads only the two bits: a new theme there is dark
++		if (th >= (int)UI_THEME_LEGACY_COUNT && (st.theme & SETTINGS_SMALL_MASK) != UI_THEME_DARK) {
++			printf("FAIL theme %d leaves an older firmware's bits at %u\n", th, st.theme & 3u);
++			fails++;
++		}
++	}
++	// the setting through the UI service: set, read back
++	for (int th = 0; th < UI_THEME_COUNT; th++) {
++		ui_svc_setting_set(UI_SET_THEME, th);
++		checks++;
++		if (ui_svc_setting_get(UI_SET_THEME) != th) {
++			printf("FAIL UI_SET_THEME %d reads %d\n", th, (int)ui_svc_setting_get(UI_SET_THEME));
++			fails++;
++		}
++	}
++	ui_svc_setting_set(UI_SET_THEME, UI_THEME_DARK);
++	printf("# uiThemeTest: %d checks, %s\n", checks, fails ? "FAILED" : "PASSED");
++	return fails != 0;
++}

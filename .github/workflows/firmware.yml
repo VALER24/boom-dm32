@@ -76,7 +76,8 @@ jobs:
             aesTest ysfTest ysfEngineTest radioCoreTestYsf
             cpsFastTest radioCoreTestP25T radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
             ambeVoiceRxTrimTest p25CodeplugTest satelliteStoreTest satelliteChannelsTest satelliteOrbitTest satelliteServiceTest
-            mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar"
+            mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
+            uiThemeTest radioCoreTestDstarXombe"
           make -C "$T" -j4 $tests
           for t in $tests; do
             (cd "$T" && ./"$t")
@@ -122,6 +123,16 @@ jobs:
             src/dstar/dv_frame.c src/dstar/dv_stream.c src/dstar/ambe_wire.c \
             build/current/core/dmr/ambe/ambeFec.c tests/test_dstar_stream.c -o "$RUNNER_TEMP/dstar-stream"
           "$RUNNER_TEMP/dstar-stream"
+
+      - name: Check D-STAR receive concealment
+        run: |
+          set -eu
+          B=build/current
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/dstar -I$B/core \
+            src/dstar/ambe2400.c src/dstar/ambe_wire.c $B/core/dmr/ambe/ambeFec.c \
+            $B/core/mbe/mbe_dsp.c $B/core/mbe/mbe_est.c $B/core/mbe/mbe_synth.c $B/core/mbe/mbe_tab.c \
+            tests/test_dstar_concealment.c -o "$RUNNER_TEMP/dstar-conceal"
+          "$RUNNER_TEMP/dstar-conceal"
 
       - name: Check D-STAR GPS-A and NMEA reception
         run: |

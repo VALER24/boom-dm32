@@ -40,3 +40,10 @@ Locally generated system-voice audio remains in ignored development output.
 Its origin and hashes are recorded; no redistribution permission for that voice
 is asserted. Deterministic mathematical test signals and synthetic packet
 fixtures are the portable source-controlled regression material.
+
+## xombe (D-STAR receive decoder)
+
+`src/xombe/` is [xombe](https://github.com/x0rro/xombe) 0.1.0 (commit `2f0a8e7`), copyright (c) 2026 x0rro, MIT
+license (`src/xombe/LICENSE`). Vendored unmodified but for `include/xombe_config.h` and without its encoder
+(`src/xombe/VENDORED.md`). The build copies it to `third_party/xombe` of the RadioFoundry tree.
+

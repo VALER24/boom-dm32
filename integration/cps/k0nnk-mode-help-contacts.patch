@@ -1,0 +1,96 @@
+diff --git a/static/js/codeplug/mode_nxdn.js b/static/js/codeplug/mode_nxdn.js
+index c146b08..f0c4719 100644
+--- a/static/js/codeplug/mode_nxdn.js
++++ b/static/js/codeplug/mode_nxdn.js
+@@ -74,13 +74,13 @@ export const nxdnKind = {
+ 	decode: decodeConv,
+ 	encode: encodeConv,
+ 	fields: () => [
+-		{ key: "rate9600", label: "editor.nxdn.rate", type: "select", options: () => [[true, "editor.nxdn.rate9600"], [false, "editor.nxdn.rate4800"]] },
+-		{ key: "squelch", label: "editor.nxdn.squelch", type: "select", options: () => [[0, "editor.nxdn.squelch0"], [1, "editor.nxdn.squelch1"]] },
++		{ key: "rate9600", label: "editor.nxdn.rate", type: "select", options: () => [[true, "editor.nxdn.rate9600"], [false, "editor.nxdn.rate4800"]], help: "editor.nxdn.rate_help" },
++		{ key: "squelch", label: "editor.nxdn.squelch", type: "select", options: () => [[0, "editor.nxdn.squelch0"], [1, "editor.nxdn.squelch1"]], help: "editor.nxdn.squelch_help" },
+ 		ranField("rxRan", "editor.nxdn.rx_ran", { help: "editor.nxdn.ran_any" }),
+ 		// blank: the RX RAN, RAN 1 when that is every RAN
+-		ranField("txRan", "editor.nxdn.tx_ran", { blank: (p) => txDefault(p.rxRan) }),
++		ranField("txRan", "editor.nxdn.tx_ran", { blank: (p) => txDefault(p.rxRan), help: "editor.nxdn.tx_ran_help" }),
+ 		{ key: "aes", label: "editor.nxdn.aes", type: "bool", help: "editor.nxdn.aes_help" },
+-		{ key: "keyId", label: "editor.nxdn.key_id", type: "int", min: 0, max: 63 },
++		{ key: "keyId", label: "editor.nxdn.key_id", type: "int", min: 0, max: 63, help: "editor.nxdn.key_id_help" },
+ 	],
+ 	validate(c, p, problem) {
+ 		targetRange(c, problem);
+diff --git a/static/js/codeplug/mode_p25.js b/static/js/codeplug/mode_p25.js
+index ac385d2..9730e2b 100644
+--- a/static/js/codeplug/mode_p25.js
++++ b/static/js/codeplug/mode_p25.js
+@@ -71,13 +71,13 @@ export const p25Kind = {
+ 	decode: decodeConv,
+ 	encode: encodeConv,
+ 	fields: () => [
+-		{ key: "squelch", label: "editor.p25.squelch", type: "select", options: () => [[0, "editor.p25.squelch0"], [1, "editor.p25.squelch1"]] },
++		{ key: "squelch", label: "editor.p25.squelch", type: "select", options: () => [[0, "editor.p25.squelch0"], [1, "editor.p25.squelch1"]], help: "editor.p25.squelch_help" },
+ 		// blank: the default NAC; the TX NAC's, the RX NAC
+ 		{ ...nacFieldDef("rxNac", "editor.p25.rx_nac"), blank: NAC_DEFAULT, help: "editor.p25.nac_any" },
+ 		{ ...nacFieldDef("txNac", "editor.p25.tx_nac"), blank: (p) => (p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac) },
+ 		{ key: "aes", label: "editor.p25.encryption", type: "bool", help: "editor.p25.aes_help",
+ 			ciphers: [["aes", "p25"], ["des", "p25des"]] },
+-		{ key: "keyId", label: "editor.p25.key_id", type: "hex", min: 0, max: 0xFFFF, digits: 4, format: (v) => v.toString(16).toUpperCase().padStart(4, "0") },
++		{ key: "keyId", label: "editor.p25.key_id", type: "hex", min: 0, max: 0xFFFF, digits: 4, format: (v) => v.toString(16).toUpperCase().padStart(4, "0"), help: "editor.p25.key_id_help" },
+ 	],
+ 	validate(c, p, problem) {
+ 		tgRange(c, problem);
+diff --git a/static/js/codeplug/mode_ysf.js b/static/js/codeplug/mode_ysf.js
+index 0770006..9e09117 100644
+--- a/static/js/codeplug/mode_ysf.js
++++ b/static/js/codeplug/mode_ysf.js
+@@ -85,11 +85,11 @@ export const ysfKind = {
+ 	decode: decodeConv,
+ 	encode: encodeConv,
+ 	fields: () => [
+-		{ key: "dt", label: "editor.ysf.dt", type: "select", options: () => [[DT_VD1, "editor.ysf.dt_vd1"], [DT_DATA_FR, "editor.ysf.dt_data"], [DT_VD2, "editor.ysf.dt_dn"], [DT_VW, "editor.ysf.dt_vw"]] },
+-		{ key: "narrow", label: "editor.ysf.dev", type: "select", options: () => [[false, "editor.ysf.dev_wide"], [true, "editor.ysf.dev_narrow"]] },
++		{ key: "dt", label: "editor.ysf.dt", help: "editor.ysf.dt_help", type: "select", options: () => [[DT_VD1, "editor.ysf.dt_vd1"], [DT_DATA_FR, "editor.ysf.dt_data"], [DT_VD2, "editor.ysf.dt_dn"], [DT_VW, "editor.ysf.dt_vw"]] },
++		{ key: "narrow", label: "editor.ysf.dev", help: "editor.ysf.dev_help", type: "select", options: () => [[false, "editor.ysf.dev_wide"], [true, "editor.ysf.dev_narrow"]] },
+ 		dgidField("rxDgid", "editor.ysf.rx_dgid", { help: "editor.ysf.dgid_any" }),
+ 		// blank: the RX DG-ID
+-		dgidField("txDgid", "editor.ysf.tx_dgid", { blank: (p) => p.rxDgid }),
++		dgidField("txDgid", "editor.ysf.tx_dgid", { blank: (p) => p.rxDgid, help: "editor.ysf.tx_dgid_help" }),
+ 		{ key: "dest", label: "editor.ysf.dest", type: "text", blank: DEST_ALL, help: "editor.ysf.dest_help" },
+ 	],
+ 	validate(c, p, problem) {
+diff --git a/static/js/codeplug/sources/output.js b/static/js/codeplug/sources/output.js
+index 6298097..10f360a 100644
+--- a/static/js/codeplug/sources/output.js
++++ b/static/js/codeplug/sources/output.js
+@@ -18,10 +18,18 @@ export function iddbEnd(radio) {
+ 
+ // The ID database's size for these records ([{id, text}]) and how many fit before end. Format N: textLen characters
+ // each; format C (iddb-compact.md): measured by laying the records out, so its size depends on the names
++// The most DMR ID database contacts (users) a write puts on the radio: 500,000, as the DM-32UV's 7.5 MB database
++// area holds in the compact format (about 1.2 million fit; the cap keeps a full RadioID list and room to grow while
++// lookups stay quick)
++export const CONTACTS_MAX = 500000;
++
+ export function iddbSize(records, textLen, end, fmt = "N") {
+-	if (fmt === "C") return iddb.estimateCompact(records, end);
++	if (fmt === "C") {
++		const est = iddb.estimateCompact(records.slice(0, CONTACTS_MAX), end);
++		return { ...est, fit: Math.min(est.fit, CONTACTS_MAX) };
++	}
+ 	const rec = iddb.recordSize(textLen);
+-	const fit = iddb.capacity(rec, end);
++	const fit = Math.min(iddb.capacity(rec, end), CONTACTS_MAX);
+ 	return { rec, bytes: iddb.HEADER + Math.min(records.length, fit) * rec, fit };
+ }
+ 
+@@ -34,7 +42,8 @@ export function iddbRecords(users, { template, upper = false, textLen = 32 }) {
+ // Returns {count, dropped (no room), top}
+ export function writeIddb(m, users, { template, upper = false, textLen = 32, end = Infinity, fmt = "N" }) {
+ 	const img = m.base.clone();
+-	const res = iddb.write(img, iddbRecords(users, { template, upper, textLen }), { format: fmt, textLen, end });
++	const res = iddb.write(img, iddbRecords(users.slice(0, CONTACTS_MAX), { template, upper, textLen }), { format: fmt, textLen, end });
++	if (users.length > CONTACTS_MAX) res.dropped = (res.dropped || 0) + users.length - CONTACTS_MAX;
+ 	m.base = img;
+ 	m.iddb = iddb.readHeader(img.bytes);
+ 	return res;

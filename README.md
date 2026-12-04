@@ -1,3 +1,24 @@
+# DM-32UV K0NNK edition
+
+This branch builds on DM32-nxdn-p25 (lyra XE1POC, GPL-3.0-or-later) and RadioFoundry (MIT). Every existing feature
+and mode stays: DMR (Tier II and III), P25 (conventional and trunked), NXDN 48/96, YSF, D-STAR, M17, FM, AM, APRS.
+What this edition changes:
+
+| Area | Change |
+|---|---|
+| D-STAR receive | Decoded by [xombe](https://github.com/x0rro/xombe) (MIT, `src/xombe`), with automatic fallback to the built-in decoder if a frame runs past 12 ms. On speech encoded by xombe's DVSI-matched encoder, PESQ 1.45 (old) → 2.84 |
+| D-STAR codec fixes | Pitch law and harmonic count corrected to DVSI's (the old tables put up to 4 extra harmonics out to 3.95 kHz: tinny RX, muffled TX), prediction 0.80, voicing band overlap, frames 125–127 as lost |
+| D-STAR levels | The encoder works on DVSI's level scale (about +8 dB on air) and the microphone path is at unity, as DMR's codec uses it |
+| D-STAR weak signals | The built-in decoder conceals by the Golay corrections: repeat, voicing and amplitude smoothing, mute on noise |
+| D-STAR routing | Quick menu: 2 URCALL (type a call or REF001CL), 3 CQ, 8 Unlink, 9 Echo. Temporary until the channel changes, shown on Home |
+| Themes | Settings › Display › Theme: Dark (white on black), Light (black on white), High contrast, Night, Ocean blue, Forest green, Amber, Royal purple, Motorola (APX style, soft keys) and Motorola day (XPR style) |
+| Explanations | The channel editor's hint row explains URCALL, RPT1, RPT2, NAC, RAN, DG-ID and CAN; the web CPS has help on every per-mode field |
+| Contacts | The web CPS writes up to 500,000 DMR ID database contacts (the radio's area holds about 1.2 million in the compact format) |
+
+Tests: `tests/host/uiThemeTest.c` (contrast and palette of every theme, storage), `radioCoreTestDstarXombe` (the radio
+core with xombe receive), `tests/test_dstar_concealment.c`. Patches: `integration/current/k0nnk-*.patch`,
+`integration/cps/k0nnk-mode-help-contacts.patch`.
+
 # DM32-nxdn-p25 — NXDN-P25-DM32 multimodo para el Baofeng DM-32UV
 
 [![Regálame un radio en Throne](https://img.shields.io/badge/Throne-Reg%C3%A1lame%20un%20radio-ff69b4?style=for-the-badge)](https://throne.com/lyraarsgoetia) [![Apóyame en Ko-fi](https://img.shields.io/badge/Ko--fi-Ap%C3%B3yame-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/lyraarsgoetia)

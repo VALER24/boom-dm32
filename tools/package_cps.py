@@ -37,6 +37,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("checkout", "-q", "--detach", BASE)
         git("apply", str(ASSETS / "editor.patch"))
         git("apply", str(ASSETS / "m17-destinations.patch"))
+        # K0NNK: help text keys on every per-mode field, the 500,000-contact ID database limit
+        git("apply", str(ASSETS / "k0nnk-mode-help-contacts.patch"))
         manifests = sorted(firmware_dir.resolve().glob("rfoundry-dm32-*.json"))
         if not manifests:
             raise ValueError(f"No firmware manifests in {firmware_dir}")
