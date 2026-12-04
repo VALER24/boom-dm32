@@ -33,7 +33,7 @@ index d637c9b..d1f9342 100644
  {
  	return (s->updown_home & 3u) <= 2u ? s->updown_home & 3u : 0;
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index ffbf111..cfd5048 100644
+index ffbf111..d6c106d 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
@@ -139,7 +139,49 @@ index ffbf111..cfd5048 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_HINT_TUNE"
  msgid "OK tunes to it  Back"
-@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+@@ -3472,6 +3542,41 @@ msgctxt "TRIM_TOAST_MAX"
+ msgid "Up to 10.0 ppm"
+ msgstr "Hasta 10.0 ppm"
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_RX"
++msgid "D-STAR RX: "
++msgstr "D-STAR RX: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FRAMES"
++msgid " frames"
++msgstr " tramas"
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LOST"
++msgid "Lost: "
++msgstr "Perdidas: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FAILED"
++msgid ", FEC failed: "
++msgstr ", FEC fallida: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_BER"
++msgid "Bit errors: "
++msgstr "Errores de bit: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LATE"
++msgid "Late: "
++msgstr "Retrasos: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_SLOWEST"
++msgid ", slowest: "
++msgstr ", máx: "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FIRMWARE"
+ msgid "Firmware: "
+@@ -4258,14 +4363,14 @@ msgid "Centered Home"
  msgstr "Inicio centrado"
  
  #: core/ui/ui_menus.c
@@ -160,7 +202,7 @@ index ffbf111..cfd5048 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
-@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+@@ -4277,6 +4382,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
  msgid "Night (red)"
  msgstr "Noche (rojo)"
  
@@ -192,7 +234,7 @@ index ffbf111..cfd5048 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "VALUE_DEFAULT"
  msgid "Default"
-@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -4997,6 +5127,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 abrir  Atrás"
  
@@ -204,7 +246,7 @@ index ffbf111..cfd5048 100644
  #: core/ui/ui_menus.c
  msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
  msgid "Talk permit tone: not in this build"
-@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+@@ -6382,6 +6517,16 @@ msgctxt "QUICK_LABEL_TRUNK"
  msgid "Trunk"
  msgstr "Tronc"
  
@@ -222,7 +264,7 @@ index ffbf111..cfd5048 100644
  msgctxt "QUICK_NXDN_RATE"
  msgid "NXDN rate"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index b877a3a..ecbcabc 100644
+index b877a3a..10b3626 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
@@ -328,7 +370,49 @@ index b877a3a..ecbcabc 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_HINT_TUNE"
  msgid "OK tunes to it  Back"
-@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+@@ -3472,6 +3542,41 @@ msgctxt "TRIM_TOAST_MAX"
+ msgid "Up to 10.0 ppm"
+ msgstr "Max 10,0 ppm"
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_RX"
++msgid "D-STAR RX: "
++msgstr "D-STAR RX : "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FRAMES"
++msgid " frames"
++msgstr " trames"
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LOST"
++msgid "Lost: "
++msgstr "Perdues : "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FAILED"
++msgid ", FEC failed: "
++msgstr ", FEC échouée : "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_BER"
++msgid "Bit errors: "
++msgstr "Erreurs de bit : "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LATE"
++msgid "Late: "
++msgstr "Retards : "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_SLOWEST"
++msgid ", slowest: "
++msgstr ", max : "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FIRMWARE"
+ msgid "Firmware: "
+@@ -4258,14 +4363,14 @@ msgid "Centered Home"
  msgstr "Accueil centré"
  
  #: core/ui/ui_menus.c
@@ -349,7 +433,7 @@ index b877a3a..ecbcabc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
-@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+@@ -4277,6 +4382,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
  msgid "Night (red)"
  msgstr "Nuit (rouge)"
  
@@ -381,7 +465,7 @@ index b877a3a..ecbcabc 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "VALUE_DEFAULT"
  msgid "Default"
-@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -4997,6 +5127,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 ouvrir  Retour"
  
@@ -393,7 +477,7 @@ index b877a3a..ecbcabc 100644
  #: core/ui/ui_menus.c
  msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
  msgid "Talk permit tone: not in this build"
-@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+@@ -6382,6 +6517,16 @@ msgctxt "QUICK_LABEL_TRUNK"
  msgid "Trunk"
  msgstr "Trunk"
  
@@ -411,7 +495,7 @@ index b877a3a..ecbcabc 100644
  msgctxt "QUICK_NXDN_RATE"
  msgid "NXDN rate"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 8c3acd9..3c289e2 100644
+index 8c3acd9..8b6f43b 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -407,6 +407,21 @@ msgctxt "WHY_NOT_IN_BUILD"
@@ -517,7 +601,49 @@ index 8c3acd9..3c289e2 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_HINT_TUNE"
  msgid "OK tunes to it  Back"
-@@ -4258,14 +4328,14 @@ msgid "Centered Home"
+@@ -3472,6 +3542,41 @@ msgctxt "TRIM_TOAST_MAX"
+ msgid "Up to 10.0 ppm"
+ msgstr "Fino a 10.0 ppm"
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_RX"
++msgid "D-STAR RX: "
++msgstr "D-STAR RX: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FRAMES"
++msgid " frames"
++msgstr " trame"
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LOST"
++msgid "Lost: "
++msgstr "Perse: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FAILED"
++msgid ", FEC failed: "
++msgstr ", FEC fallita: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_BER"
++msgid "Bit errors: "
++msgstr "Errori di bit: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LATE"
++msgid "Late: "
++msgstr "Ritardi: "
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_SLOWEST"
++msgid ", slowest: "
++msgstr ", max: "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FIRMWARE"
+ msgid "Firmware: "
+@@ -4258,14 +4363,14 @@ msgid "Centered Home"
  msgstr "Home centrata"
  
  #: core/ui/ui_menus.c
@@ -538,7 +664,7 @@ index 8c3acd9..3c289e2 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
-@@ -4277,6 +4347,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+@@ -4277,6 +4382,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
  msgid "Night (red)"
  msgstr "Notte (rosso)"
  
@@ -570,7 +696,7 @@ index 8c3acd9..3c289e2 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "VALUE_DEFAULT"
  msgid "Default"
-@@ -4997,6 +5092,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -4997,6 +5127,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 apri  Indietro"
  
@@ -582,7 +708,7 @@ index 8c3acd9..3c289e2 100644
  #: core/ui/ui_menus.c
  msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
  msgid "Talk permit tone: not in this build"
-@@ -6382,6 +6482,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+@@ -6382,6 +6517,16 @@ msgctxt "QUICK_LABEL_TRUNK"
  msgid "Trunk"
  msgstr "Trunk"
  
@@ -600,7 +726,7 @@ index 8c3acd9..3c289e2 100644
  msgctxt "QUICK_NXDN_RATE"
  msgid "NXDN rate"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 06ea41d..2f348d3 100644
+index 06ea41d..0043122 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -409,6 +409,21 @@ msgctxt "WHY_NOT_IN_BUILD"
@@ -706,7 +832,49 @@ index 06ea41d..2f348d3 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_HINT_TUNE"
  msgid "OK tunes to it  Back"
-@@ -4260,14 +4330,14 @@ msgid "Centered Home"
+@@ -3474,6 +3544,41 @@ msgctxt "TRIM_TOAST_MAX"
+ msgid "Up to 10.0 ppm"
+ msgstr "最大 10.0 ppm"
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_RX"
++msgid "D-STAR RX: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FRAMES"
++msgid " frames"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LOST"
++msgid "Lost: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_FAILED"
++msgid ", FEC failed: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_BER"
++msgid "Bit errors: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_LATE"
++msgid "Late: "
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_DSTAR_SLOWEST"
++msgid ", slowest: "
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_FIRMWARE"
+ msgid "Firmware: "
+@@ -4260,14 +4365,14 @@ msgid "Centered Home"
  msgstr "主页中置"
  
  #: core/ui/ui_menus.c
@@ -727,7 +895,7 @@ index 06ea41d..2f348d3 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
-@@ -4279,6 +4349,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
+@@ -4279,6 +4384,31 @@ msgctxt "SET_VALUE_THEME_NIGHT"
  msgid "Night (red)"
  msgstr "晚间（红色）"
  
@@ -759,7 +927,7 @@ index 06ea41d..2f348d3 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "VALUE_DEFAULT"
  msgid "Default"
-@@ -4999,6 +5094,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
+@@ -4999,6 +5129,11 @@ msgctxt "HINT_0_9_OPEN_BACK"
  msgid "0-9 open  Back"
  msgstr "0-9 打开  返回"
  
@@ -771,7 +939,7 @@ index 06ea41d..2f348d3 100644
  #: core/ui/ui_menus.c
  msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
  msgid "Talk permit tone: not in this build"
-@@ -6384,6 +6484,16 @@ msgctxt "QUICK_LABEL_TRUNK"
+@@ -6384,6 +6519,16 @@ msgctxt "QUICK_LABEL_TRUNK"
  msgid "Trunk"
  msgstr "集群"
  
@@ -927,7 +1095,7 @@ index 71ba1b5..c7ff68d 100644
  
  #endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 2ebb1d9..29c859d 100644
+index 2ebb1d9..fa25b76 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -2263,8 +2263,12 @@ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
@@ -1048,7 +1216,69 @@ index 2ebb1d9..29c859d 100644
  #endif
  	.count = chinfo_count, .item = chinfo_item, .select = chinfo_select, .title = chinfo_title,
  	.enter = chinfo_enter,
-@@ -8536,15 +8603,18 @@ static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYL
+@@ -6425,7 +6492,50 @@ static uint16_t about_max;	// the largest first line (from the last draw)
+ 
+ // The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
+ // the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long
+-#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u))
++#if defined(CONFIG_DSTAR) && CONFIG_DSTAR
++#define ABOUT_DSTAR_BYTES 128u	// the last D-STAR receive's counts (about_dstar)
++#else
++#define ABOUT_DSTAR_BYTES 0u
++#endif
++#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
++	ABOUT_DSTAR_BYTES)
++
++#if defined(CONFIG_DSTAR) && CONFIG_DSTAR
++// Tenths: "12.3"
++static void sb_tenths(sbuf_t *b, uint32_t tenths)
++{
++	sb_u32(b, tenths / 10u, 1);
++	sb_chr(b, '.');
++	sb_u32(b, tenths % 10u, 1);
++}
++
++// The last D-STAR receive, for telling a bad signal (lost and failed frames, bit errors) from a codec that ran late
++static void about_dstar(sbuf_t *b)
++{
++	ui_dstar_rx_stats_t st;
++	if (!ui_svc_dstar_rx_stats(&st))
++		return;
++	sb_str(b, TR(ABOUT_BODY_DSTAR_RX, "D-STAR RX: "));
++	sb_u32(b, st.frames, 1);
++	sb_str(b, TR(ABOUT_BODY_DSTAR_FRAMES, " frames"));
++	sb_chr(b, '\n');
++	sb_str(b, TR(ABOUT_BODY_DSTAR_LOST, "Lost: "));
++	sb_u32(b, st.lost, 1);
++	sb_str(b, TR(ABOUT_BODY_DSTAR_FAILED, ", FEC failed: "));
++	sb_u32(b, st.failed, 1);
++	sb_chr(b, '\n');
++	// corrected bits over the protected bits (24 + 23 a frame) of the frames that decoded
++	uint32_t good = st.frames > st.lost + st.failed ? st.frames - st.lost - st.failed : 0;
++	sb_str(b, TR(ABOUT_BODY_DSTAR_BER, "Bit errors: "));
++	sb_tenths(b, good ? (uint32_t)(((uint64_t)st.bits * 1000u + good * 47u / 2u) / (good * 47u)) : 0);
++	sb_str(b, "%\n");
++	sb_str(b, TR(ABOUT_BODY_DSTAR_LATE, "Late: "));
++	sb_u32(b, st.late, 1);
++	sb_str(b, TR(ABOUT_BODY_DSTAR_SLOWEST, ", slowest: "));
++	sb_tenths(b, (st.max_us + 50u) / 100u);
++	sb_str(b, " ms\n");
++}
++#endif
+ 
+ static const char *about_text(void)
+ {
+@@ -6460,6 +6570,9 @@ static const char *about_text(void)
+ 	sb_str(&b, TR(BODY_RADIO, "Radio: "));
+ 	sb_str(&b, board.name);
+ 	sb_chr(&b, '\n');
++#if defined(CONFIG_DSTAR) && CONFIG_DSTAR
++	about_dstar(&b);
++#endif
+ 	sb_str(&b, TR(ABOUT_BODY_LICENSE, "License: "));
+ 	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n");
+ 	// The authors (the copyright line above) are everyone who has contributed: too many to list here, so the page
+@@ -8536,15 +8649,18 @@ static const int16_t v_style[] = { UI_STYLE_PINK, UI_STYLE_RADIOFOUNDRY, UI_STYL
  static const tr_id_t n_style[] = { TRN(SET_VALUE_ACCENT_PINK, "Pink"), TRX(SET_VALUE_STYLE_CLASSIC, "RadioFoundry"),
  	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic") };
  #endif
@@ -1075,7 +1305,7 @@ index 2ebb1d9..29c859d 100644
  static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
  				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
  static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
-@@ -10365,7 +10435,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10365,7 +10481,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #if CONFIG_CHANNEL_LIST
  	[SCR_CHANNELS] = &chlist_screen, [SCR_CHANNEL] = &chinfo_screen,
  #if CONFIG_CHANNEL_EDIT
@@ -1554,20 +1784,26 @@ index eee10e2..1b33a04 100644
  bool ui_style_available(void);
  void ui_visual_style_set(uint8_t style);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 3fab2c4..5fb394a 100644
+index 3fab2c4..718f4cc 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -105,6 +105,9 @@ bool ui_svc_air_target(uint32_t id);
+@@ -105,6 +105,15 @@ bool ui_svc_air_target(uint32_t id);
  // The NXDN VFO's trunking (RADIO_NXDN_TRUNK_*); false: not an NXDN VFO, or not in this build
  bool ui_svc_nxdn_trunk(uint8_t mode);
  bool ui_svc_ysf_destination(const char *dest);
 +// D-STAR URCALL for now on the channel or VFO in use (8 characters, padded; NULL: the channel's own again). False:
 +// not a D-STAR channel, or not in this build
 +bool ui_svc_dstar_ur(const char *ur);
++// The last D-STAR receive's counts for Settings > About (radio_dstar_rx_stats): false without D-STAR in the build or
++// before the first receive since the radio was switched on
++typedef struct {
++	uint32_t frames, lost, failed, bits, late, max_us;
++} ui_dstar_rx_stats_t;
++bool ui_svc_dstar_rx_stats(ui_dstar_rx_stats_t *out);
  bool ui_svc_ysf_dt(uint8_t dt);
  #if CONFIG_YSF
  void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
-@@ -518,6 +521,26 @@ enum {
+@@ -518,6 +527,26 @@ enum {
  	UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL, UI_ACCENT_BLUE,
  	UI_ACCENT_PURPLE, UI_ACCENT_PINK, UI_ACCENT_COUNT
  };
@@ -1595,7 +1831,7 @@ index 3fab2c4..5fb394a 100644
  bool ui_svc_setting_set(uint8_t id, int32_t value);
  // The RAM table behind the stub (defaults until set): for the settings no package stores
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index 8ec8f94..cb783c4 100644
+index 8ec8f94..08b8d50 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
 @@ -40,6 +40,9 @@
@@ -1608,7 +1844,7 @@ index 8ec8f94..cb783c4 100644
  
  
  #if CONFIG_DMR
-@@ -280,6 +283,20 @@ bool ui_svc_nxdn_trunk(uint8_t mode)
+@@ -280,6 +283,38 @@ bool ui_svc_nxdn_trunk(uint8_t mode)
  #endif
  }
  
@@ -1622,6 +1858,24 @@ index 8ec8f94..cb783c4 100644
 +	return true;
 +#else
 +	(void)ur;
++	return false;
++#endif
++}
++
++bool ui_svc_dstar_rx_stats(ui_dstar_rx_stats_t *out)
++{
++#if CONFIG_DSTAR
++	radio_dstar_rx_stats_t s;
++	radio_dstar_rx_stats(&s);
++	out->frames = s.frames;
++	out->lost = s.lost;
++	out->failed = s.failed;
++	out->bits = s.bits;
++	out->late = s.late;
++	out->max_us = s.max_us;
++	return s.frames != 0;
++#else
++	(void)out;
 +	return false;
 +#endif
 +}
@@ -1657,13 +1911,14 @@ index be93904..7acbd04 100644
  			st->accent = (uint8_t)((st->accent & ~SETTINGS_ACCENT_COLOR) |
  					       clamp16(value, 0, SETTINGS_ACCENT_COLOR));
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 686022e..fc0583e 100644
+index 686022e..2a6b345 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -52,6 +52,15 @@ WEAK bool ui_svc_air_code(uint32_t code) { (void)code; return false; }
+@@ -52,6 +52,16 @@ WEAK bool ui_svc_air_code(uint32_t code) { (void)code; return false; }
  WEAK bool ui_svc_air_target(uint32_t id) { (void)id; return false; }
  WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
  WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
++WEAK bool ui_svc_dstar_rx_stats(ui_dstar_rx_stats_t *out) { (void)out; return false; }
 +WEAK bool ui_svc_dstar_ur(const char *ur)
 +{
 +	(void)ur;

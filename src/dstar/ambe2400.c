@@ -5,8 +5,8 @@
 // AMBE-3000 D-STAR decoder where mbelib differs from it. The corrections are the published measurements of
 // arancormonk/mbelib-neo (pull requests 105, 145 and 173, against DVSI's D-STAR test vectors and a DVstick 30),
 // reimplemented here: the pitch law and harmonic count (ambe2400_tables.h), the prediction coefficient 0.80, the
-// voicing bands' 250 Hz overlap, and pitch codes 125 to 127 played as lost frames. The level scale is DVSI's too:
-// a model amplitude is a PCM amplitude, with no x7 (mbelib's output gain, about 17 dB over DVSI's decoder).
+// voicing bands' 250 Hz overlap, and pitch codes 125 to 127 played as lost frames. The send and receive levels are
+// set from loudness measurements against a DVSI-matched codec (TX_HEADROOM, RX_HEADROOM).
 #include "ambe2400.h"
 
 #include <limits.h>
@@ -17,17 +17,19 @@
 #include "mbe/mbe_dsp.h"
 #include "ambe2400_tables.h"
 
-// Model amplitude to PCM, log2 Q11. DVSI's decoder plays the model amplitude as it is; mbelib's x7 (log2 7 = 5751)
-// made everything we received from an ICOM about 14 dB hot and everything we sent about 14 dB quiet. With 0 a D-STAR
-// call plays at the level a DMR call does through the radio's DVSI codec, and the microphone needs no preamp
+// Model amplitude to PCM, log2 Q11, for the estimator and the synthesis alike (mbelib's x7, log2 7 = 5751, is gone: the
+// spectral shape works on the model scale). Levels are set by TX_HEADROOM and RX_HEADROOM below, from measurements
 #define VOICE_GAIN 0
-// Transmit: the estimator's PCM amplitudes go out 3 dB under DVSI's scale. Typical speech from this microphone path
-// (-24 to -30 dBFS) then sits in the middle of the 64 gain codes, where the old x7 scale put it near the bottom
-// (a third of quiet frames at the lowest code); loud syllables keep 3 dB before the top code
+// Transmit: the estimator's PCM amplitudes go out 3 dB under the model scale, so loud syllables keep 3 dB before the
+// top gain code. Measured with a DVSI-matched decoder (xombe): speech at -30 dBFS comes out at -25 dBFS, as the old
+// x7 encoder's did; the level over the air is set by the board's D-STAR preamp (hal_radio_t.dstar_mic_preamp_q8)
 #define TX_HEADROOM 1021	// 3 dB, log2 Q11
 #define PREDICT 26214   // 0.80 in Q15: the prediction from the last frame that matches DVSI's decodes (mbelib: 0.65)
 #define Q11 2048
-#define RX_HEADROOM 0
+// Receive: +6 dB on the synthesis (a negative headroom). Measured on four codec2 speech samples encoded by a
+// DVSI-matched encoder (an ICOM-like stream): without it the decoder plays 6 dB under DVSI's level (-36 dBFS for
+// -30 dBFS speech), with it -29.4 dBFS, the old firmware's -28.7 within a dB, with no clipped sample and the same PESQ
+#define RX_HEADROOM (-Q11)
 
 static const uint8_t positions[9][9] = {
 	{0,1,2,3,4,5,48},

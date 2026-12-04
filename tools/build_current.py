@@ -330,8 +330,8 @@ def prepare(tree, dstar=False):
 	# Unlink, Echo), the channel editor's explanations of URCALL, RPT1, RPT2, NAC, RAN, DG-ID and CAN
 	run('git', 'apply', '--binary', PATCH_DIR / 'k0nnk-themes-routing.patch', cwd=tree)
 	if dstar:
-		# D-STAR receive through xombe's decoder (src/xombe, MIT), the built-in decoder as its fallback; the
-		# microphone at unity now that the encoder works on DVSI's level scale (src/dstar/ambe2400.c)
+		# D-STAR: the URCALL override, receive counts for About, the microphone preamp at +12 dB, and xombe's decoder
+		# (src/xombe, MIT) vendored but off by default (CONFIG_DSTAR_XOMBE: too slow without an FPU)
 		run('git', 'apply', '--binary', PATCH_DIR / 'k0nnk-dstar-xombe.patch', cwd=tree)
 		shutil.copytree(ROOT / 'src/xombe', tree / 'third_party/xombe')
 	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
