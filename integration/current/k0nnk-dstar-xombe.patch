@@ -102,7 +102,7 @@ index e901888..d1fca1e 100644
  #define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF)
  #endif
 diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
-index 1778817..1a18bcf 100644
+index 1778817..58df40c 100644
 --- a/core/dstar/radio_dstar.c
 +++ b/core/dstar/radio_dstar.c
 @@ -26,7 +26,16 @@
@@ -179,7 +179,7 @@ index 1778817..1a18bcf 100644
  	}
  	// An interrupt or a costly frame can run late once. Cut only when the codec falls
  	// two blocks behind the 20 ms stream, counting time it recovers on faster blocks.
-@@ -410,9 +451,49 @@ void radio_dstar_end(void)
+@@ -410,9 +451,53 @@ void radio_dstar_end(void)
  #endif
  }
  
@@ -195,13 +195,17 @@ index 1778817..1a18bcf 100644
 +
 +void radio_dstar_ur_set(uint16_t number, uint32_t rx_hz, const char *ur)
 +{
-+	__atomic_add_fetch(&ur_now.seq, 1u, __ATOMIC_ACQ_REL);
++	// Only this task writes the count, so plain stores do: CK803S has no atomic add (no libatomic either)
++	uint32_t seq = __atomic_load_n(&ur_now.seq, __ATOMIC_RELAXED);
++	STORE(ur_now.seq, seq + 1u);
++	__atomic_signal_fence(__ATOMIC_SEQ_CST);
 +	ur_now.on = ur != NULL;
 +	ur_now.number = number;
 +	ur_now.rx_hz = rx_hz;
 +	if (ur != NULL)
 +		memcpy(ur_now.ur, ur, sizeof ur_now.ur);
-+	__atomic_add_fetch(&ur_now.seq, 1u, __ATOMIC_ACQ_REL);
++	__atomic_signal_fence(__ATOMIC_SEQ_CST);
++	STORE(ur_now.seq, seq + 2u);
 +}
 +
 +static bool ur_take(uint16_t number, uint32_t rx_hz, uint8_t out[8])
